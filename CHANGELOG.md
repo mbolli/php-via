@@ -2,7 +2,7 @@
 
 All notable changes to php-via will be documented in this file.
 
-## [Unreleased]
+## [0.14.4] - 2026-12-10
 
 ### Improvements
 
