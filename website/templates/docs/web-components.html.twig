@@ -35,12 +35,12 @@ $app = new Via(
     {% endverbatim %}{% endcode %}
     <p>
         <code>/datastar.js</code> then serves Datastar 1.0.5 with Rocket instead of the plain Datastar
-        1.0.5 bundle. The build comes from Starbase: Datastar 1.0.5 and Rocket with one Starbase patch, the
+        1.0.5 bundle. The build comes from Starbase: Datastar 1.0.5 and Rocket with two Starbase patches, the
         same bytes Starbase serves to its own components, so the page runs the engine Starbase tests them
         against.
     </p>
     <p>
-        The Rocket build is 23,439 bytes with Brotli, against 12,821 bytes for the plain bundle, and every
+        The Rocket build is 23,500 bytes with Brotli, against 12,821 bytes for the plain bundle, and every
         page of the app loads it, whether the page uses a component or not. Leave the option off unless
         your pages use Rocket components.
     </p>

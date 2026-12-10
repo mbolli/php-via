@@ -20,8 +20,9 @@ folders as `immutable` for a year, so never change a file inside an existing fol
 
 The readable sources are the files of the same name without `.min` in Starbase's
 `components/<slug>/` at that commit. The components import `datastar`, which php-via maps to the
-Datastar + Rocket build it serves with `withDatastarRocket()`; those are the bytes of Starbase's
-`datastar@dad2261a81d8` build.
+Datastar + Rocket build it serves with `withDatastarRocket()`; those are the bytes of Starbase
+v0.12.1's `datastar@5f98646d7d3d` build. The v0.8.0 snapshot pinned `datastar@dad2261a81d8`; the
+newer build adds Starbase's Rocket patch 0013 and changes nothing these three components rely on.
 
 ## Updating
 

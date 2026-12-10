@@ -13,18 +13,18 @@ below; `tests/Unit/Support/DatastarBundleTest.php` checks the hashes.
 
 ## datastar-rocket.js
 
-- Datastar v1.0.5 with Rocket beta.3 and one Starbase patch. Served instead of the plain bundle
+- Datastar v1.0.5 with Rocket beta.3 and two Starbase patches. Served instead of the plain bundle
   with `Config::withDatastarRocket()`.
-- Source: Starbase (https://github.com/zweiundeins/starbase), `static/vendor/datastar-rocket.js`
-  at commit 7dc235215b85a6487d9ea9ea40c6c963921bf8db, the same bytes Starbase serves to its own
-  components as `/c/datastar@dad2261a81d8/datastar-rocket.js`.
-- sha256: `dad2261a81d8e38db5d77bf274d9d2905c2ea5b0a30bd2673dc7810254e2b61e`
-- 72,805 bytes, 23,439 bytes with brotli -q 11.
-- Built from the v1.0.5 tag's `library/src/bundles/datastar-rocket.ts` with the one patch in
+- Source: Starbase (https://github.com/zweiundeins/starbase) v0.12.1,
+  `static/vendor/datastar-rocket.js` at commit 522d14470a01484b509cd68161fab5c1471944cc, the same
+  bytes Starbase serves to its own components as `/c/datastar@5f98646d7d3d/datastar-rocket.js`.
+- sha256: `5f98646d7d3dcce912445fd1ac38005076b9e5870ca7f06156dfe04bd2795a9a`
+- 72,886 bytes, 23,500 bytes with brotli -q 11.
+- Built from the v1.0.5 tag's `library/src/bundles/datastar-rocket.ts` with the two patches in
   Starbase's `patches/rocket/`: 0002, an observer hears an attribute write whose value decodes the
-  same (#1223). Upstream keeps its behaviour there, and Starbase's components work the same on the
-  official bundle. php-via serves Starbase's build so that pages run the engine Starbase tests its
-  components against.
+  same (#1223), and 0013, an element patch sends each Rocket host one scope event instead of one per
+  morphed element (#1248). Starbase's components work the same on the official bundle. php-via
+  serves Starbase's build so that pages run the engine Starbase tests its components against.
 
 ## Updating
 
