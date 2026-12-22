@@ -6,7 +6,6 @@ namespace Mbolli\PhpVia;
 
 use Mbolli\PhpVia\State\SharedSignalStore;
 use Mbolli\PhpVia\Support\ClientValue;
-use Mbolli\PhpVia\Support\Removed;
 
 /**
  * Signal represents a reactive value synchronized between server and browser.
@@ -434,13 +433,6 @@ final class Signal {
      */
     public function ref(): string {
         return '$' . $this->id;
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names ref()
-     */
-    public function text(): never {
-        Removed::method('Signal::text()', 'Use <span data-text="{$signal->ref()}">{$signal->string()}</span>, which also renders the current value.');
     }
 
     /**

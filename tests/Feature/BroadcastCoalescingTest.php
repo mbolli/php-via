@@ -133,8 +133,8 @@ describe('inside a coroutine', function (): void {
         expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
-    test('with coalescing off every broadcast renders before it returns', function (): void {
-        expect(coalescingCase('coalescing-off')['seen'])->toBe([1, 2, 3]);
+    test('outside a coroutine every broadcast renders before it returns', function (): void {
+        expect(coalescingCase('outside-coroutine')['seen'])->toBe([1, 2, 3]);
     });
 });
 
@@ -308,7 +308,7 @@ describe('serialization', function (): void {
         expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
-    test('with coalescing off, a view that broadcasts its own scope stops after 8 passes and is not handed on', function (): void {
+    test('outside a coroutine, a view that broadcasts its own scope stops after 8 passes and is not handed on', function (): void {
         $r = coalescingCase('self-broadcast-sync');
 
         expect($r['renders'])->toBe(8);
@@ -318,76 +318,76 @@ describe('serialization', function (): void {
     });
 
     test('a write that other actions broadcast during the last capped re-run still reaches clients', function (): void {
-        foreach (coalescingCase('writes-at-cap') as $mode => $r) {
-            // Coalescing off: 8 re-runs of the pass, then the next flush renders the last write.
-            expect($r['renders'])->toBe(9, $mode);
-            expect($r['lastSeen'])->toBe($r['final'], $mode);
-            expect($r['logs'])->toBe([], "{$mode}: no view broadcasts its own scope");
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('writes-at-cap');
+
+        // 8 passes, then the next flush renders the last write.
+        expect($r['renders'])->toBe(9);
+        expect($r['lastSeen'])->toBe($r['final']);
+        expect($r['logs'])->toBe([], 'no view broadcasts its own scope');
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('a writer the action started before it broadcast counts as another action', function (): void {
-        foreach (coalescingCase('writer-started-by-action') as $mode => $r) {
-            expect($r['renders'])->toBe(9, $mode);
-            expect($r['lastSeen'])->toBe($r['final'], $mode);
-            expect($r['logs'])->toBe([], $mode);
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('writer-started-by-action');
+
+        expect($r['renders'])->toBe(9);
+        expect($r['lastSeen'])->toBe($r['final']);
+        expect($r['logs'])->toBe([]);
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('during shutdown a broadcast still owed after 8 passes is dropped and leaves nothing marked', function (): void {
-        foreach (coalescingCase('shutdown-at-cap') as $mode => $r) {
-            expect($r['renders'])->toBe(8, $mode);
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('shutdown-at-cap');
+
+        expect($r['renders'])->toBe(8);
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('a view that broadcasts its own scope on its first render only renders twice, with no warning', function (): void {
-        foreach (coalescingCase('self-broadcast-once') as $mode => $r) {
-            expect($r['renders'])->toBe(2, $mode);
-            expect($r['logs'])->toBe([], $mode);
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('self-broadcast-once');
+
+        expect($r['renders'])->toBe(2);
+        expect($r['logs'])->toBe([]);
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('a view that broadcasts its own scope from a coroutine it starts stops after 8 passes', function (): void {
-        foreach (coalescingCase('self-broadcast-spawned') as $mode => $r) {
-            expect($r['renders'])->toBe(8, $mode);
-            expect($r['logs'])->toHaveCount(1);
-            expect($r['logs'][0])->toContain('Broadcast re-entrancy limit reached for scope "room:spawn"');
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('self-broadcast-spawned');
+
+        expect($r['renders'])->toBe(8);
+        expect($r['logs'])->toHaveCount(1);
+        expect($r['logs'][0])->toContain('Broadcast re-entrancy limit reached for scope "room:spawn"');
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('a view that broadcasts its own scope in 7 of 8 passes is not a loop, and its last broadcast renders', function (): void {
-        foreach (coalescingCase('self-broadcast-after-outside-rerun') as $mode => $r) {
-            // Coalescing off: another action re-runs pass 1, the view re-runs passes 2 to 8, and the next flush renders the rest.
-            expect($r['renders'])->toBe(9, $mode);
-            expect($r['lastSeen'])->toBe($r['final'], $mode);
-            expect($r['logs'])->toBe([], $mode);
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('self-broadcast-after-outside-rerun');
+
+        // Another action re-runs pass 1, the view re-runs passes 2 to 8, and the next flush renders the rest.
+        expect($r['renders'])->toBe(9);
+        expect($r['lastSeen'])->toBe($r['final']);
+        expect($r['logs'])->toBe([]);
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('a context that newer fan-outs finish first 8 times in a row is rendered again by the next flush', function (): void {
-        foreach (coalescingCase('overtaken-at-cap') as $mode => $r) {
-            expect(end($r['frames']))->toBe("<div id=\"c\">{$r['final']}</div>", $mode);
-            expect($r['logs'])->toHaveCount(1);
-            expect($r['logs'][0])->toContain('Newer fan-outs finished context c first 8 times');
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('overtaken-at-cap');
+
+        expect(end($r['frames']))->toBe("<div id=\"c\">{$r['final']}</div>");
+        expect($r['logs'])->toHaveCount(1);
+        expect($r['logs'][0])->toContain('Newer fan-outs finished context c first 8 times');
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('a view that broadcasts its own scope under load from other actions stops, and their last write still renders', function (): void {
-        foreach (coalescingCase('self-broadcast-under-load') as $mode => $r) {
-            // 8 passes while the writes come in, then 8 for the last one, each ending in the warning.
-            expect($r['renders'])->toBe(16, $mode);
-            expect($r['lastSeen'])->toBe($r['final'], $mode);
-            expect($r['logs'])->toHaveCount(2);
-            expect(implode("\n", $r['logs']))->toContain('Broadcast re-entrancy limit reached for scope "room:load"');
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('self-broadcast-under-load');
+
+        // 8 passes while the writes come in, then 8 for the last one, each ending in the warning.
+        expect($r['renders'])->toBe(16);
+        expect($r['lastSeen'])->toBe($r['final']);
+        expect($r['logs'])->toHaveCount(2);
+        expect(implode("\n", $r['logs']))->toContain('Broadcast re-entrancy limit reached for scope "room:load"');
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('views broadcasting each other\'s scopes stop after 8 flushes, and later broadcasts still flush', function (): void {
@@ -420,14 +420,13 @@ describe('failures', function (): void {
         $expected = array_map(static fn (int $i): string => "publish room:p{$i}", range(0, 19));
         sort($expected);
 
-        // Coalescing off is the synchronous path, which must not share the connection either.
-        foreach (coalescingCase('single-publisher') as $mode => $r) {
-            expect($r['maxInFlight'])->toBe(1, $mode);
-            $published = array_unique($r['published']);
-            sort($published);
-            expect($published)->toBe($expected, $mode);
-            expect($r['flags'])->toBe(COALESCE_IDLE, $mode);
-        }
+        $r = coalescingCase('single-publisher');
+
+        expect($r['maxInFlight'])->toBe(1);
+        $published = array_unique($r['published']);
+        sort($published);
+        expect($published)->toBe($expected);
+        expect($r['flags'])->toBe(COALESCE_IDLE);
     });
 
     test('broadcasts made during shutdown reach the broker before it disconnects', function (): void {
@@ -505,9 +504,5 @@ describe('Config::withBroadcastThrottle()', function (): void {
     test('throttles broadcasts received from other workers', function (): void {
         // 250 ms of received broadcasts with a 100 ms throttle: at 0, 100 and 200 ms, and the trailing one.
         expect(coalescingCase('throttle-received')['renders'])->toBeGreaterThanOrEqual(3)->toBeLessThanOrEqual(4);
-    });
-
-    test('coalesces a throttled scope under withBroadcastCoalescing(false), which renders the others at once', function (): void {
-        expect(coalescingCase('throttle-coalescing-off'))->toBe(['sync' => ['free' => 5], 'final' => ['free' => 5, 'imp' => 1]]);
     });
 });

@@ -56,12 +56,6 @@ describe('Signal::ref()', function (): void {
 
         expect($signal->ref())->toBe('$room_lobby_count');
     });
-
-    test('text() is a tombstone that names ref()', function (): void {
-        expect(fn () => (new Signal('count', 1))->text())
-            ->toThrow(BadMethodCallException::class, 'Signal::text() was removed in php-via 0.14. Use <span data-text="{$signal->ref()}">')
-        ;
-    });
 });
 
 describe('Signal writes without flags', function (): void {

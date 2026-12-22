@@ -1,14 +1,43 @@
 {% extends 'shells/docs.html.twig' %}
-{% block title %}Upgrading to 0.14 · php-via Docs{% endblock %}
+{% block title %}Upgrading · php-via Docs{% endblock %}
 {% block content %}
 <article>
-    <h1>Upgrading to 0.14</h1>
+    <h1>Upgrading</h1>
+
+    <h2 id="to-0-15">From 0.14 to 0.15</h2>
     <p>
-        This page takes a 0.13 app to 0.14 in the order you meet the problems: Composer first, then
+        0.15 removes what 0.14 announced. An app that runs on 0.14 without an exception that says "was removed in
+        php-via 0.14", and without the warning about <code>withBroadcastCoalescing(false)</code>, needs no change.
+        Coming from 0.13, <a href="#to-0-14">go to 0.14 first</a>: its exceptions name most replacements.
+    </p>
+    <ul>
+        <li>
+            <code>Config::withBroadcastCoalescing()</code> is gone, and broadcasts inside a coroutine always share the
+            next flush. Delete the call, and call <code>$app->flushBroadcasts()</code> where a broadcast has to land
+            before the next step. See <a href="/docs/broadcasting#timing">Broadcasting</a>.
+        </li>
+        <li>
+            The <a href="#config-renamed">renamed Config methods</a> and the
+            <a href="#removed">other renamed methods</a> no longer throw a message with the replacement. A call fails
+            with PHP's "Call to undefined method".
+        </li>
+        <li>
+            <code>#[OnDisconnect]</code> is gone, and PHP ignores an attribute whose class does not exist: the page
+            mounts, and the method never runs. Search your code for <code>OnDisconnect</code> before you upgrade and
+            use <code>#[OnCleanup]</code>.
+        </li>
+    </ul>
+    {% code 'bash' %}{% verbatim %}
+git grep -nE 'OnDisconnect|withBroadcastCoalescing'
+    {% endverbatim %}{% endcode %}
+
+    <h2 id="to-0-14">From 0.13 to 0.14</h2>
+    <p>
+        The rest of this page takes a 0.13 app to 0.14 in the order you meet the problems: Composer first, then
         what throws when the server starts, then what throws on the first page view, and last what
         behaves differently without throwing. Most renamed or removed methods still exist in 0.14 and
         throw an exception whose message names the replacement, so a run of your test suite or one page
-        load per route finds most of the work. They go in 0.15.
+        load per route finds most of the work. 0.15 removes them, so make this step before you go to 0.15.
     </p>
     <p>
         The <a href="https://github.com/mbolli/php-via/blob/master/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>
@@ -118,7 +147,7 @@ a later change would be ignored or only half applied. Make every with* call befo
         <code>getShellTemplate()</code>; <code>Via::getScopedSignal()</code>, <code>getNotFoundHandler()</code> and
         <code>runGcCycle()</code>; and the <code>Stats::track*()</code> methods and <code>reset()</code>.
         <code>withBroadcastCoalescing()</code> is deprecated: <code>new Via()</code>
-        logs a warning when coalescing is off, and 0.15 removes the method. Call
+        logs a warning when coalescing is off, and <a href="#to-0-15">0.15 removes the method</a>. Call
         <code>$app->flushBroadcasts()</code> where a broadcast has to land before the next step.
     </p>
 

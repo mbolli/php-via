@@ -238,7 +238,7 @@ describe('shareRender', function (): void {
     });
 
     test('a broadcast drops the shared render', function (): void {
-        $app = viewShapeApp((new Config())->withLogLevel('error')->withBroadcastCoalescing(false));
+        $app = viewShapeApp((new Config())->withLogLevel('error'));
         $v = 1;
         $c = new Context('/room_/a', '/room', $app);
         $c->scope('room:1');

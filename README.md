@@ -12,7 +12,7 @@
 
 Real-time reactive web framework for PHP. Server-side reactive UIs with zero JavaScript, using [OpenSwoole](https://openswoole.com/) for async PHP, [Datastar](https://data-star.dev) for SSE + DOM morphing, and optionally [Twig](https://twig.symfony.com/) for templates.
 
-**[Documentation & Live Examples](https://via.zweiundeins.gmbh)** · Upgrading from 0.13? See **[Upgrading to 0.14](https://via.zweiundeins.gmbh/docs/upgrading)**.
+**[Documentation & Live Examples](https://via.zweiundeins.gmbh)** · Coming from an older version? See **[Upgrading](https://via.zweiundeins.gmbh/docs/upgrading)**.
 
 ## Why php-via?
 

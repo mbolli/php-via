@@ -1389,13 +1389,6 @@ $config->withImportMap([], [$config->getDatastarUrl() => $config->getDatastarInt
 $config->withBroadcastThrottle('import:*', 250);
     {% endverbatim %}{% endcode %}
 
-    <h4 id="config-with-broadcast-coalescing"><code>withBroadcastCoalescing(bool $enabled = true): Config</code></h4>
-    <p>
-        Deprecated, removed in 0.15. <code>false</code> renders and publishes on every <code>broadcast()</code>
-        call, and <code>new Via()</code> logs a warning. Call <code>$app-&gt;flushBroadcasts()</code> where a
-        broadcast has to land before the next step.
-    </p>
-
     <h3 id="config-contexts">Contexts</h3>
 
     <h4 id="config-with-context-timeouts"><code>withContextTimeouts(?int $cleanupDelayMs = null, ?int $connectMs = null, ?int $reconnectMs = null, ?int $revivalWindowMs = null, ?int $forwardMs = null): Config</code></h4>

@@ -5,7 +5,7 @@
 **Homepage**: https://via.zweiundeins.gmbh/
 **GitHub**: https://github.com/mbolli/php-via
 **Packagist**: https://packagist.org/packages/mbolli/php-via
-**Upgrading from 0.13**: https://via.zweiundeins.gmbh/docs/upgrading
+**Upgrading**: https://via.zweiundeins.gmbh/docs/upgrading
 **Author**: Michael Bolli <michael@bolli.us>
 
 ---
@@ -389,8 +389,8 @@ $c->component(VoteWidget::class, 'cats'); // class components need a namespace t
 In a Twig template the signals arrive by name (`{{ total.int }}`). `#[Broadcast(Scope::ROUTE)]`
 on the class sets the primary scope. `#[Action(scope: ...)]`
 registers a scoped action, which still runs on the posting tab's own instance; in a component
-its URL starts with the namespace (`/_action/cats-vote`). `#[OnDisconnect]` is removed and
-throws at `mount()`: use `#[OnCleanup]`, several per class allowed.
+its URL starts with the namespace (`/_action/cats-vote`). Several `#[OnCleanup]`
+methods per class are allowed.
 
 ---
 
@@ -418,8 +418,7 @@ $app->flushBroadcasts();          // render the pending flush now, in this corou
 $config->withBroadcastThrottle('import:*', 250);
 ```
 
-`Config::withBroadcastCoalescing(false)` is deprecated (removed in 0.15): call
-`$app->flushBroadcasts()` where a broadcast has to land first. Outside a coroutine (CLI
+Call `$app->flushBroadcasts()` where a broadcast has to land before the next step. Outside a coroutine (CLI
 scripts, tests) `broadcast()` is synchronous. `$app->getStats()->getBroadcastStats()` reports
 flushes, coalesced broadcasts and flush times per worker.
 
@@ -687,7 +686,7 @@ $config = (new Config())
 
 Apps read only `getBasePath()`, `isDevMode()`, `isHttps()`, `getDatastarUrl()`,
 `getDatastarIntegrity()`, `getImportMap()` and `getContextRevivalWindowMs()`; the other getters
-are internal. Setters renamed in 0.14 are listed under Upgrading from 0.13.
+are internal. Setters renamed in 0.14 are listed under Upgrading.
 
 ---
 
@@ -968,9 +967,17 @@ calls it directly.
 
 ---
 
-## Upgrading from 0.13
+## Upgrading
 
-The full guide is https://via.zweiundeins.gmbh/docs/upgrading. The changes that break code:
+The full guide is https://via.zweiundeins.gmbh/docs/upgrading.
+
+From 0.14 to 0.15: `Config::withBroadcastCoalescing()` is gone (delete the call, and use
+`$app->flushBroadcasts()` where a broadcast has to land first), the renamed methods below no longer throw a
+message with the replacement but are undefined, and `#[OnDisconnect]` is gone. PHP ignores the unknown
+attribute, so the method silently never runs: rename it to `#[OnCleanup]` first.
+
+From 0.13 to 0.14, the changes that break code (go to 0.14 before 0.15, its exceptions name most
+replacements):
 
 - `composer require twig/twig` for `withTemplateDir()`, template views, `render()` and `getTwig()`.
 - `new Via($config)` freezes the Config. Renamed setters throw and name the new call:
@@ -1078,7 +1085,7 @@ php-via.
 ## Links
 
 - Website & docs: https://via.zweiundeins.gmbh/
-- Upgrading to 0.14: https://via.zweiundeins.gmbh/docs/upgrading
+- Upgrading: https://via.zweiundeins.gmbh/docs/upgrading
 - GitHub: https://github.com/mbolli/php-via
 - Packagist: https://packagist.org/packages/mbolli/php-via
 - Changelog: https://github.com/mbolli/php-via/blob/master/CHANGELOG.md

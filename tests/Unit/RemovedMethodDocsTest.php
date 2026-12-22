@@ -3,25 +3,16 @@
 declare(strict_types=1);
 
 /*
- * The methods 0.14 removed throw when called, so the docs, the README, llms-full.txt and the website's
- * examples must not tell readers to call them. The upgrade guide and llms-full.txt's upgrade section
- * name them as what to replace.
+ * The docs, the README, llms-full.txt and the website's examples must not tell readers to call what 0.14 and
+ * 0.15 removed. The upgrade guide and llms-full.txt's upgrade section name it as what to replace.
  */
 
-/**
- * The method names src/ passes to Removed::method().
- *
- * @return list<string>
- */
-function removedMethodNames(): array {
-    $names = [];
-    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src', FilesystemIterator::SKIP_DOTS)) as $file) {
-        preg_match_all("/Removed::method\\('\\w+::(\\w+)\\(\\)'/", (string) file_get_contents((string) $file), $m);
-        array_push($names, ...$m[1]);
-    }
-
-    return array_values(array_unique($names));
-}
+const REMOVED_NAMES = [
+    'config', 'getContextsByScope', 'onStart', 'onShutdown', 'getRenderStats', 'onDisconnect', 'OnDisconnect', 'renderString', 'text',
+    'withTracing', 'withTracingWrites', 'withTraceBufferSize', 'withSsePollIntervalMs', 'getDevMode', 'withGcInterval',
+    'withContextCleanupDelay', 'withContextConnectTimeout', 'withContextReconnectTimeout', 'withContextRevivalWindow',
+    'withBroadcastCoalescing',
+];
 
 /**
  * @return array<string, string> contents by path relative to the repository
@@ -46,18 +37,15 @@ function readerFacingFiles(): array {
         }
         $files[$path] = (string) file_get_contents($root . '/' . $path);
     }
-    $files['website/public/llms-full.txt'] = (string) preg_replace('/^## Upgrading from 0\.13$.*?^---$/ms', '', $files['website/public/llms-full.txt']);
+    $files['website/public/llms-full.txt'] = (string) preg_replace('/^## Upgrading$.*?^---$/ms', '', $files['website/public/llms-full.txt']);
 
     return $files;
 }
 
-test('the docs name no method that 0.14 removed', function (): void {
-    $names = removedMethodNames();
-    expect($names)->toContain('onDisconnect', 'withContextCleanupDelay', 'text');
-
+test('the docs name nothing that 0.14 or 0.15 removed', function (): void {
     $found = [];
     foreach (readerFacingFiles() as $path => $content) {
-        foreach ($names as $name) {
+        foreach (REMOVED_NAMES as $name) {
             // A lowercase name such as text() is an ordinary word, so only a call of it counts.
             $pattern = preg_match('/[A-Z]/', $name) === 1
                 ? '/\b' . $name . '\b/'

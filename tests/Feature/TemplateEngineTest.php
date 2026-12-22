@@ -181,13 +181,7 @@ describe('withTemplateDir()', function (): void {
     });
 });
 
-describe('removed', function (): void {
-    test('Context::renderString() throws and names getTwig()->createTemplate()', function (): void {
-        $ctx = new Context('/p_/r1', '/p', createVia());
-
-        expect(fn () => $ctx->renderString('{{ x }}', ['x' => 1]))->toThrow(BadMethodCallException::class, 'Context::renderString() was removed in php-via 0.14. Render a template held as a string with $app->getTwig()->createTemplate($template)->render($data).');
-    });
-
+describe('Twig stays optional', function (): void {
     test('Context refers to no class of the Twig library', function (): void {
         $names = array_filter(
             token_get_all((string) file_get_contents(dirname(__DIR__, 2) . '/src/Context.php')),

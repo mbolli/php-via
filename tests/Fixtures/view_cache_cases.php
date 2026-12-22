@@ -82,7 +82,7 @@ Coroutine::run(static function () use ($case): void {
     }
 
     if ($case === 'concurrent') {
-        $app = new Via((new Config())->withLogLevel('error')->withBroadcastCoalescing(false));
+        $app = new Via((new Config())->withLogLevel('error'));
         $make = static function (string $id, string $extra) use ($app): Context {
             $c = new Context($id, '/r', $app);
             $c->scope('room:main');
@@ -107,12 +107,14 @@ Coroutine::run(static function () use ($case): void {
         $done = new Coroutine\Channel(2);
         Coroutine::create(static function () use ($app, $done): void {
             $app->broadcast('a');
+            $app->flushBroadcasts();
             $done->push(1);
         });
         Coroutine::create(static function () use ($app, $done): void {
             Coroutine::usleep(5_000);
             $GLOBALS['v'] = 2;
             $app->broadcast('b');
+            $app->flushBroadcasts();
             $done->push(1);
         });
         $done->pop();

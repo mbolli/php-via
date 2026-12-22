@@ -42,7 +42,6 @@ final readonly class Settings {
         public int $ssePollIntervalMs,
         public int $sseKeepAliveMs,
         public int $sseMaxQueuedBytes,
-        public bool $broadcastCoalescingEnabled,
         public int $broadcastTickMs,
         public array $broadcastThrottles,
         public array $swooleSettings,

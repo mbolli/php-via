@@ -93,8 +93,8 @@ function pipeBroadcast(Via $app, string $scope): void {
     (new ReflectionMethod($app, 'handlePipeMessage'))->invoke($app, 1, json_encode(['scope' => $scope, 'nodeId' => 'worker-1']));
 }
 
-function snapshotApp(?SharedSignalStore $store, ?Config $config = null): Via {
-    $app = new Via(($config ?? new Config())->withLogLevel('error'));
+function snapshotApp(?SharedSignalStore $store = null): Via {
+    $app = new Via((new Config())->withLogLevel('error'));
     $app->setSharedSignalStore($store);
 
     return $app;
@@ -257,10 +257,10 @@ $cases = [
         ];
     },
 
-    // The synchronous path (coalescing off) opens a snapshot per fan-out.
+    // The synchronous path (outside a coroutine) opens a snapshot per fan-out.
     'sync-reads' => static function (): array {
         [$store, $table] = countingStore();
-        $app = snapshotApp($store, (new Config())->withBroadcastCoalescing(false));
+        $app = snapshotApp($store);
         $world = new SnapshotWorld();
         $contexts = [];
         foreach (['a1', 'a2', 'a3'] as $id) {
@@ -269,16 +269,12 @@ $cases = [
         }
         $table->reads = 0;
 
-        $readsPerBroadcast = inCoroutine(static function () use ($app, $table): array {
-            $reads = [];
-            for ($i = 0; $i < 2; ++$i) {
-                $before = $table->reads;
-                $app->broadcast('room:a');
-                $reads[] = $table->reads - $before;
-            }
-
-            return $reads;
-        });
+        $readsPerBroadcast = [];
+        for ($i = 0; $i < 2; ++$i) {
+            $before = $table->reads;
+            $app->broadcast('room:a');
+            $readsPerBroadcast[] = $table->reads - $before;
+        }
 
         return ['reads' => $readsPerBroadcast, 'renders' => $world->renders, 'open' => openEpochs($app)];
     },
@@ -485,11 +481,10 @@ $cases = [
         return ['renders' => $world->renders, 'frames' => array_map(frames(...), $contexts), 'open' => openEpochs($app)];
     },
 
-    // A fan-out without coalescing: a0's view in room:a's pass broadcasts room:b, and ab's view broadcasts
-    // room:b again, so room:b re-runs under a renewed epoch before room:a's loop reaches ab. argv[2]:
-    // "off": in a coroutine with coalescing off. "outside": outside any coroutine.
-    'nested-renewal' => static function (string $variant = 'off'): array {
-        $app = snapshotApp(null, $variant === 'off' ? (new Config())->withBroadcastCoalescing(false) : null);
+    // A fan-out outside a coroutine: a0's view in room:a's pass broadcasts room:b, and ab's view broadcasts
+    // room:b again, so room:b re-runs under a renewed epoch before room:a's loop reaches ab.
+    'nested-renewal' => static function (): array {
+        $app = snapshotApp();
         $world = new SnapshotWorld();
         $contexts = [];
         foreach (['a0' => ['room:a'], 'ab' => ['room:a', 'room:b'], 'a2' => ['room:a']] as $id => $scopes) {
@@ -503,8 +498,7 @@ $cases = [
         $epochs = readEpochs($app);
         $renewals = $epochs->renewals;
 
-        $fanOut = static fn () => $app->broadcast('room:a');
-        $variant === 'off' ? inCoroutine($fanOut) : $fanOut();
+        $app->broadcast('room:a');
 
         return ['renders' => $world->renders, 'renewals' => $epochs->renewals - $renewals, 'open' => openEpochs($app)];
     },

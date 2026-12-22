@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Mbolli\PhpVia\Attributes\Action;
 use Mbolli\PhpVia\Attributes\Broadcast;
 use Mbolli\PhpVia\Attributes\OnCleanup;
-use Mbolli\PhpVia\Attributes\OnDisconnect;
 use Mbolli\PhpVia\Attributes\Persist;
 use Mbolli\PhpVia\Attributes\Signal;
 use Mbolli\PhpVia\Composition\ClassMetadata;
@@ -116,13 +115,6 @@ final class PmTwoCleanups {
     public function second(Context $ctx): void {
         PageMountLog::$calls[] = ['second', $this->n];
     }
-}
-
-final class PmOnDisconnectPage {
-    public function view(Context $ctx): void {}
-
-    #[OnDisconnect]
-    public function leave(Context $ctx): void {}
 }
 
 final class PmSessionWidget {
@@ -322,14 +314,6 @@ describe('cleanup hooks', function (): void {
         $ctx->cleanup();
 
         expect(PageMountLog::$calls)->toBe([['first', 7], ['second', 7]]);
-    });
-
-    test('#[OnDisconnect] fails at mount and names #[OnCleanup]', function (): void {
-        $app = pageMountApp();
-
-        expect(fn () => $app->mount(PmOnDisconnectPage::class, '/gone'))
-            ->toThrow(LogicException::class, 'PmOnDisconnectPage::leave() uses #[OnDisconnect], which was removed in php-via 0.14. Use #[OnCleanup]')
-        ;
     });
 });
 

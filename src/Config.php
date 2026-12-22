@@ -9,7 +9,6 @@ use Mbolli\PhpVia\Core\Settings;
 use Mbolli\PhpVia\Rendering\TemplateEngine;
 use Mbolli\PhpVia\Support\DatastarBundle;
 use Mbolli\PhpVia\Support\Logger;
-use Mbolli\PhpVia\Support\Removed;
 use Mbolli\PhpVia\Twig\TwigEngine;
 
 /**
@@ -60,7 +59,6 @@ final class Config {
     private int $sseMaxQueuedBytes = 1048576;
 
     /** Whether broadcasts inside a coroutine are marked and rendered by the worker's next flush. */
-    private bool $broadcastCoalescing = true;
 
     /** Minimum gap between the start or end of one broadcast flush and the start of the next, in ms. */
     private int $broadcastTickMs = 25;
@@ -574,32 +572,6 @@ final class Config {
     }
 
     /**
-     * Coalesce broadcasts into one flush per worker (on by default).
-     *
-     * Inside a coroutine, broadcast(), scoped signal writes and broadcasts received from other
-     * workers or nodes then only mark the scope. The worker's next flush renders each marked
-     * scope once, renders a context in several marked scopes once, and publishes each scope to
-     * the broker once. See withBroadcastTickMs() for when a flush runs. Views render the state
-     * as it is at flush time, and patches an action queues itself (execScript(), sync()) reach
-     * the client before the broadcast's frame; call Via::flushBroadcasts() where that order
-     * matters. Outside a coroutine and during shutdown broadcast() stays synchronous.
-     *
-     * @param bool $enabled false renders and publishes synchronously on every call, as earlier releases did,
-     *                      except that a fan-out stopped after 8 passes in a row leaves what it still owes to a
-     *                      flush paced by the tick (see withBroadcastTickMs())
-     *
-     * @deprecated goes in php-via 0.15, and new Via() logs a warning when coalescing is off. Call
-     *             Via::flushBroadcasts() where a broadcast has to land before the next step. A composition
-     *             class's auto-broadcast and broadcasts received from the broker cannot be flushed that way.
-     */
-    public function withBroadcastCoalescing(bool $enabled = true): self {
-        $this->assertMutable(__FUNCTION__);
-        $this->broadcastCoalescing = $enabled;
-
-        return $this;
-    }
-
-    /**
      * Set the broadcast tick: the minimum gap between the starts of two flushes of one worker
      * (default 25 ms). A flush also starts at least half a tick after the previous one ended.
      *
@@ -612,10 +584,10 @@ final class Config {
      * between shares the next flush. A scope never renders in two flushes at once, and a flush
      * does not wait for another scope's flush that waits on I/O. Larger values cost latency
      * under load and save CPU.
-     * Without coalescing (withBroadcastCoalescing(false)) the tick only paces the frames a fan-out
-     * still owes when it stops: after other actions broadcast its scope during 8 passes in a row,
-     * or after newer fan-outs finished one of its contexts first 8 times. The next flush renders
-     * them, and Stats::getBroadcastStats() counts that as a flush while scheduled stays 0.
+     *
+     * Views render the state as it is at flush time, and patches an action queues itself
+     * (execScript(), sync()) reach the client before the broadcast's frame: call
+     * Via::flushBroadcasts() where that order matters.
      *
      * @param int $ms gap in milliseconds; 0 flushes at the end of every event-loop turn with no gap
      */
@@ -636,7 +608,6 @@ final class Config {
      * 'import:*' gives each scope it matches an interval of its own. Via::flushBroadcasts() renders the waiting
      * broadcasts at once, for a step that has to show now, such as the start or the end of the import. Each worker
      * throttles the renders of its own tabs, and with several throttles on one scope the longest interval applies.
-     * Broadcasts of a throttled scope coalesce even under withBroadcastCoalescing(false).
      *
      * @param string $scope         a scope or wildcard pattern as Via::broadcast() takes it: Scope::routeScope('/path'), not Scope::ROUTE
      * @param int    $minIntervalMs milliseconds; 0 removes the throttle of $scope
@@ -1217,76 +1188,6 @@ final class Config {
         return $this;
     }
 
-    /**
-     * @deprecated removed in 0.14; throws and names withDevBar()
-     */
-    public function withTracing(?bool $enabled = true): never {
-        Removed::method('Config::withTracing()', 'Use ->withDevBar(true) or ->withDevBar(false).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withDevBarOptions()
-     */
-    public function withTracingWrites(?bool $enabled = null): never {
-        Removed::method('Config::withTracingWrites()', 'Use ->withDevBarOptions(writes: true).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withDevBarOptions()
-     */
-    public function withTraceBufferSize(int $traces = 100, int $maxTraceBytes = 16_384): never {
-        Removed::method('Config::withTraceBufferSize()', 'Use ->withDevBarOptions(traces: $traces).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withDevBarOptions()
-     */
-    public function withSsePollIntervalMs(int $ms): never {
-        Removed::method('Config::withSsePollIntervalMs()', 'Use ->withDevBarOptions(pollMs: $ms).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names isDevMode()
-     */
-    public function getDevMode(): never {
-        Removed::method('Config::getDevMode()', 'Use ->isDevMode().');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withGcIntervalMs()
-     */
-    public function withGcInterval(int $ms): never {
-        Removed::method('Config::withGcInterval()', 'Use ->withGcIntervalMs($ms).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withContextTimeouts()
-     */
-    public function withContextCleanupDelay(int $ms): never {
-        Removed::method('Config::withContextCleanupDelay()', 'Use ->withContextTimeouts(cleanupDelayMs: $ms).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withContextTimeouts()
-     */
-    public function withContextConnectTimeout(int $ms): never {
-        Removed::method('Config::withContextConnectTimeout()', 'Use ->withContextTimeouts(connectMs: $ms).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withContextTimeouts()
-     */
-    public function withContextReconnectTimeout(int $ms): never {
-        Removed::method('Config::withContextReconnectTimeout()', 'Use ->withContextTimeouts(reconnectMs: $ms).');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names withContextTimeouts()
-     */
-    public function withContextRevivalWindow(int $ms): never {
-        Removed::method('Config::withContextRevivalWindow()', 'Use ->withContextTimeouts(revivalWindowMs: $ms).');
-    }
-
     /** @internal */
     public function getTwigCacheDir(): false|string {
         return $this->twigCacheDir;
@@ -1321,11 +1222,6 @@ final class Config {
     /** @internal */
     public function getSseMaxQueuedBytes(): int {
         return $this->sseMaxQueuedBytes;
-    }
-
-    /** @internal */
-    public function isBroadcastCoalescingEnabled(): bool {
-        return $this->broadcastCoalescing;
     }
 
     /** @internal */
@@ -1591,7 +1487,6 @@ final class Config {
             ssePollIntervalMs: $this->ssePollIntervalMs,
             sseKeepAliveMs: $this->sseKeepAliveMs,
             sseMaxQueuedBytes: $this->sseMaxQueuedBytes,
-            broadcastCoalescingEnabled: $this->broadcastCoalescing,
             broadcastTickMs: $this->broadcastTickMs,
             broadcastThrottles: $this->broadcastThrottles,
             swooleSettings: $this->openSwooleSettings,

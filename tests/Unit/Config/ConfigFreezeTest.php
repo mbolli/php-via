@@ -33,7 +33,6 @@ function configSetterCalls(): array {
         'withBasePath' => fn (Config $c) => $c->withBasePath('/app'),
         'withSseKeepAliveMs' => fn (Config $c) => $c->withSseKeepAliveMs(1000),
         'withSseMaxQueuedBytes' => fn (Config $c) => $c->withSseMaxQueuedBytes(1),
-        'withBroadcastCoalescing' => fn (Config $c) => $c->withBroadcastCoalescing(),
         'withBroadcastTickMs' => fn (Config $c) => $c->withBroadcastTickMs(10),
         'withBroadcastThrottle' => fn (Config $c) => $c->withBroadcastThrottle('import:*', 100),
         'withSwooleSettings' => fn (Config $c) => $c->withSwooleSettings(['max_conn' => 10]),
