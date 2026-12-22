@@ -2,14 +2,14 @@
 
 All notable changes to php-via will be documented in this file.
 
-## [Unreleased]
+## [0.14.5] - 2026-12-22
 
 ### Security
 
 - **Middleware runs for every route of a shared handler.** When two pages were registered with the same
-  handler, the same closure or function name, a request to either ran as the first one, with the first
-  one's middleware, scope and route parameters. A page behind an auth middleware was reachable without it
-  if an open page with the same handler was registered earlier.
+  handler, the same closure or function name, a request to either ran as the first one, with its
+  middleware and scope. A page behind an auth middleware was reachable without it if an open page with
+  the same handler was registered earlier. Update if your app registers one handler on several routes.
 
 ## [0.14.4] - 2026-12-10
 
