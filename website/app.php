@@ -14,6 +14,7 @@ use PhpVia\Website\Pairing\RequestOrigin;
 use PhpVia\Website\PresenceDemo;
 use PhpVia\Website\StarbaseComponents;
 use PhpVia\Website\StaticPage;
+use PhpVia\Website\Support\TwigCache;
 use PhpVia\Website\SyntaxHighlightExtension;
 use PhpVia\Website\Twig\CodeRuntime;
 use Psr\Http\Message\ResponseInterface;
@@ -27,6 +28,9 @@ use Twig\RuntimeLoader\FactoryRuntimeLoader;
 $isDev = getenv('APP_ENV') === 'dev';
 $corsOrigin = getenv('CORS_ORIGIN') ?: '*';
 
+// Compiled templates. Production keeps them across restarts; the dev watcher reloads on any .php file in the checkout.
+$twigCacheDir = $isDev ? sys_get_temp_dir() . '/php-via-twig-cache' : __DIR__ . '/var/twig';
+
 // One worker, the default: several examples and the homepage's PairingStore keep their state per process.
 $config = (new Config())
     // VIA_HOST=127.0.0.1 behind a reverse proxy, so the port (and /metrics) is not public.
@@ -34,7 +38,7 @@ $config = (new Config())
     ->withPort((int) (getenv('VIA_PORT') ?: 3000))
     ->withDevMode($isDev)
     ->withTemplateDir(__DIR__ . '/templates')
-    ->withTwigCacheDir(sys_get_temp_dir() . '/php-via-twig-cache')
+    ->withTwigCacheDir($twigCacheDir)
     ->withStaticDir(__DIR__ . '/public')
     ->withLogLevel($isDev ? 'debug' : 'info')
     // Force the Via Dev Bar on even in production so the live site demos it.
@@ -495,6 +499,10 @@ if (getenv('VIA_PROFILE') === '1') {
 }
 
 // ─── Start ───────────────────────────────────────────────────────────────────
+
+if (!$isDev) {
+    TwigCache::warm($twig, __DIR__ . '/templates');
+}
 
 $startScheme = $config->isHttps() ? 'https' : 'http';
 echo "⚡ php-via website running on {$startScheme}://" . (getenv('VIA_HOST') ?: '0.0.0.0') . ':' . (getenv('VIA_PORT') ?: 3000) . "\n";

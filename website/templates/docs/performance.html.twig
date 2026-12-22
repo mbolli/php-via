@@ -64,6 +64,7 @@
         A crawler, a link preview or a prefetch loads the page but never connects its stream. php-via keeps
         that context until the connect timeout (<code>withContextTimeouts(connectMs: ...)</code>, 30&nbsp;s by
         default), so a crawler fetching 50 pages per second holds 30 to 80&nbsp;MB.
+        Broadcasts leave such a page out, so it costs memory but no rendering.
     </p>
     <p>
         When the contexts of such a burst expire, php-via destroys them in 10&nbsp;ms slices, and each one is

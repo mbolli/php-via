@@ -36,7 +36,8 @@ final class TraceStore {
         $this->buffer[$seq] = ['seq' => $seq] + $trace->toArray();
 
         if (\count($this->buffer) > $this->capacity) {
-            array_shift($this->buffer);
+            // array_shift() would renumber the keys, which since() compares.
+            unset($this->buffer[array_key_first($this->buffer)]);
         }
     }
 

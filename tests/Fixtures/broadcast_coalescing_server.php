@@ -43,6 +43,8 @@ $app->onWorkerStart(static function () use ($app, $out): void {
         $renders = 0;
         $ctx = new Context('observer', '/observer', $app);
         $ctx->scope('room:x');
+        // A broadcast leaves out a page without a stream.
+        $app->activeSseCount['observer'] = 1;
         $ctx->view(static function () use (&$renders): string {
             ++$renders;
 

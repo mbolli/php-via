@@ -41,6 +41,9 @@ class PatchManager {
     private array|Channel|null $patchChannel = null;
     private bool $useArray = false;
 
+    /** Whether a broadcast skipped this component while its page had no stream; on a page, whether one of its components has it set. */
+    private bool $missedBroadcast = false;
+
     /** @var null|array{cid: int, patches: list<QueuedPatch>} the frame asOneFrame() collects, and the coroutine it runs in */
     private ?array $collecting = null;
 
@@ -495,6 +498,20 @@ class PatchManager {
     }
 
     /**
+     * A broadcast skipped this context because its page has no stream. The page's sync on connect renders the page
+     * itself, but leaves out a component whose signals did not change, so a component is remembered.
+     *
+     * @internal
+     */
+    public function missBroadcast(): void {
+        $page = $this->componentManager->getParentPageContext();
+        if ($page !== null) {
+            $this->missedBroadcast = true;
+            $page->getPatchManager()->missedBroadcast = true;
+        }
+    }
+
+    /**
      * Run $sync, a sync of this page or of one of its components, and queue the view and signal patches it makes as
      * one entry. The stream then compresses and writes them once, not once per patch.
      *
@@ -580,6 +597,20 @@ class PatchManager {
         }
     }
 
+    /**
+     * Sync the components on this page, nested ones too, that a broadcast skipped and nothing has rendered since.
+     */
+    private function syncMissed(): void {
+        foreach ($this->componentManager->getComponents() as $component) {
+            $patches = $component->getPatchManager();
+            if ($patches->missedBroadcast) {
+                $component->syncWithoutViewTransition();
+                $patches->missedBroadcast = false;
+            }
+            $patches->syncMissed();
+        }
+    }
+
     private function queueSync(bool $viewTransition): void {
         $context = $this->context();
         $page = $this->componentManager->getParentPageContext() ?? $context;
@@ -662,6 +693,10 @@ class PatchManager {
                     continue;
                 }
                 $viewTransition ? $component->sync() : $component->syncWithoutViewTransition();
+            }
+            if ($this->missedBroadcast && $context->isConnected()) {
+                $this->syncMissed();
+                $this->missedBroadcast = false;
             }
         }
     }

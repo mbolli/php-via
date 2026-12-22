@@ -622,7 +622,10 @@ class Application {
             return $this->sessionStore->get($sessionId, $key, $default);
         }
 
-        $this->sessionLastAccess[$sessionId] = time();
+        // Only sessions with data are evicted, so another one's entry would stay for good.
+        if (isset($this->sessionData[$sessionId])) {
+            $this->sessionLastAccess[$sessionId] = time();
+        }
 
         return $this->sessionData[$sessionId][$key] ?? $default;
     }

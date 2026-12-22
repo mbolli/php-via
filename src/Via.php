@@ -3847,6 +3847,13 @@ class Via {
                 continue;
             }
 
+            // Nobody would see the frame: the stream renders the page, and what missBroadcast() marks, when it connects.
+            if ($this->server !== null && !$context->isConnected()) {
+                $context->getPatchManager()->missBroadcast();
+
+                continue;
+            }
+
             // Only a renewal moves the epoch this coroutine holds, so it is looked up once per pass and after each renewal.
             if ($epochs->renewals !== $renewals) {
                 $renewals = $epochs->renewals;

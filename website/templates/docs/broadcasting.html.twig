@@ -75,7 +75,8 @@ $c->action(function (Context $c) use ($shared): void {
         I/O use at most F / 25 of the worker up to F = 12.5, and F / (F + 12.5) above that. After every flush
         the worker has at least half a tick for requests, timers and I/O, so slow flushes slow requests down
         but cannot starve them. Under load, clients skip intermediate frames and still end on the latest state.
-        Broadcasts received from other workers and nodes go through the same flush.
+        Broadcasts received from other workers and nodes go through the same flush. A tab whose stream is not
+        open is left out and gets the current state when the stream connects.
     </p>
     <p>
         A flush that takes long pauses for a millisecond after every 8&nbsp;ms of rendering, so page views, actions
