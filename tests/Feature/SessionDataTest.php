@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Mbolli\PhpVia\Context;
+use Mbolli\PhpVia\Core\Application;
 
 /*
  * Session Data Tests.
@@ -12,6 +13,16 @@ use Mbolli\PhpVia\Context;
  */
 describe('Session Data Management', function (): void {
     describe('Via API', function (): void {
+        test('reading a session without data leaves nothing behind', function (): void {
+            $app = createVia();
+            $app->getSessionData('ses_visitor', 'cart');
+            $app->setSessionData('ses_customer', 'cart', ['item1']);
+            $app->getSessionData('ses_customer', 'cart');
+
+            $lastAccess = (new ReflectionProperty(Application::class, 'sessionLastAccess'))->getValue($app->getApp());
+            expect(array_keys($lastAccess))->toBe(['ses_customer']);
+        });
+
         test('can set and get session data', function (): void {
             $app = createVia();
             $app->setSessionData('ses_abc', 'cart', ['item1', 'item2']);
