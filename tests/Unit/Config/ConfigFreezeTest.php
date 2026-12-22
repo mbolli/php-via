@@ -65,7 +65,8 @@ describe('Config freeze', function (): void {
     test('every setter of Config is covered here', function (): void {
         $setters = [];
         foreach ((new ReflectionClass(Config::class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            if ((string) $method->getReturnType() === Config::class) {
+            // PHP 8.4 reports the type as written, 8.5 resolves it.
+            if (in_array((string) $method->getReturnType(), ['self', Config::class], true)) {
                 $setters[] = $method->getName();
             }
         }
