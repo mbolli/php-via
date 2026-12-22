@@ -56,8 +56,8 @@
         php-via keeps a context, a stream and a Brotli encoder for every open tab, and the others keep nothing. With
         <code>withBrotli(dynamicLevel: 1)</code> the 2,000 tabs take 251&nbsp;MB. In the last column, the apps
         run on one worker, and two visitors each ask for 200&nbsp;ms of CPU work every second. On PHP-FPM with eight children no click took that long in any
-        framework, and in php-via none does when the work runs
-        <a href="/docs/deployment#cpu-work">in a child process</a>, which the other frameworks can do too.
+        framework, and in php-via none does when the work runs in
+        <a href="/docs/deployment#cpu-work">a task worker</a>. The other frameworks can move it to another process too.
     </p>
     <p>
         For live updates, 300 tabs watch a board of 400 cells while visitors change 20 cells a second. Polling at

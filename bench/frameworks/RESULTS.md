@@ -144,4 +144,5 @@ over 100 ms in four rounds of the same test.
 
 Long CPU work belongs in a separate process. With `OpenSwoole\Coroutine\System::exec()` running it in a child process,
 php-via on two workers had a median of 0.2 ms, a p99 of 4 ms and no click over 100 ms (two rounds, 4 slow visitors).
-Waiting for a database or an HTTP API is another case, which this scenario does not measure.
+`$c->offload()` in the next php-via release does the same with one worker and two task workers: a median of 0.1 ms, a
+p99 of 3 ms and no click over 100 ms (three rounds, 2 slow visitors). Waiting for a database or an HTTP API is another case, which this scenario does not measure.

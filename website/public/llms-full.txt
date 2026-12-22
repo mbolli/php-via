@@ -465,6 +465,10 @@ $c->spawn(function (Context $c): void {
     }
 });
 
+// CPU work: runs in a task worker, so the other tabs of this worker do not wait. Needs $config->withTaskWorkers(2).
+// Takes a function or static method and plain data, no closure. Throws RuntimeException on a throw or timeout.
+$c->action(fn (Context $c) => $total->setValue($c->offload(Report::total(...), [2026])), 'report');
+
 // Context cleanup hook, when the context is destroyed
 $c->onCleanup(function (Context $c): void { /* ... */ });
 ```

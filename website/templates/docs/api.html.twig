@@ -226,6 +226,9 @@ $app->setInterval(function () use ($app): void {
 }, 5000);
     {% endverbatim %}{% endcode %}
 
+    <h4 id="via-offload"><code>offload(callable $task, array $args = [], float $timeout = 30.0): mixed</code></h4>
+    <p>The same as <a href="#context-offload"><code>$c-&gt;offload()</code></a>, for routes and server timers.</p>
+
     <h4 id="via-hook-flags"><code>static defaultHookFlags(): int</code> and <code>static noFileIoHookFlags(): int</code></h4>
     <p>
         <code>defaultHookFlags()</code> returns the <code>hook_flags</code> php-via sets: <code>SWOOLE_HOOK_ALL</code>,
@@ -1001,6 +1004,21 @@ $c->action(function (Context $c) use ($progress): void {
 }, 'import');
     {% endverbatim %}{% endcode %}
 
+    <h4 id="context-offload"><code>offload(callable $task, array $args = [], float $timeout = 30.0): mixed</code></h4>
+    <p>
+        Runs a function in a task worker and waits for what it returns, while this worker serves its other tabs. For
+        work that keeps the CPU busy: see <a href="/docs/deployment#cpu-work">CPU work in a task worker</a>. Needs
+        <a href="#config-with-task-workers"><code>withTaskWorkers()</code></a>, and throws a
+        <code>LogicException</code> without it.
+    </p>
+    <ul>
+        <li><code>$task</code> is a function or a public static method, such as <code>Report::total(...)</code>. A closure or a method of an object throws an <code>InvalidArgumentException</code>.</li>
+        <li>Arguments and result are copied between the processes: pass plain data, not a context, a signal or a database connection. The function opens the connections it needs, and it cannot broadcast.</li>
+        <li>A throw in the function, or no answer within <code>$timeout</code> seconds, is a <code>RuntimeException</code> here. The time in the queue counts, and after a timeout the function still runs to its end.</li>
+        <li>In <code>TestApp</code> the function runs in the test's process.</li>
+    </ul>
+    <p>Routes and server timers call <code>$app-&gt;offload()</code>, which takes the same arguments.</p>
+
     <h4 id="context-is-destroyed"><code>isDestroyed(): bool</code></h4>
     <p>Whether the tab is gone for good and the <code>onCleanup()</code> callbacks ran. A revival builds a new context under the same id, so this one stays destroyed.</p>
 
@@ -1175,6 +1193,13 @@ $app = new Via($config);
         another worker is passed there. See <a href="/docs/deployment#same-machine">Deployment → Same machine</a>.
     </p>
 
+    <h4 id="config-with-task-workers"><code>withTaskWorkers(int $n): Config</code></h4>
+    <p>
+        The number of processes that run <a href="#context-offload"><code>offload()</code></a> jobs, 0 by default. Each
+        runs one job at a time and further jobs wait. An idle one costs the memory of a PHP process.
+        <code>onWorkerStart()</code> callbacks do not run in them.
+    </p>
+
     <h4 id="config-with-swoole-settings"><code>withSwooleSettings(array $settings): Config</code></h4>
     <p>
         Raw OpenSwoole server settings, merged over the ones php-via sets. <code>hook_flags</code> defaults to
@@ -1230,6 +1255,13 @@ $app = new Via($config);
         <code>critical</code>, <code>alert</code>, <code>emergency</code>) and the syslog short names
         (<code>err</code>, <code>crit</code>, <code>emerg</code>) work too; any other name throws an
         <code>InvalidArgumentException</code>.
+    </p>
+
+    <h4 id="config-with-blocked-worker-warning"><code>withBlockedWorkerWarning(int $ms): Config</code></h4>
+    <p>
+        Logs a warning when a worker is blocked for <code>$ms</code> or longer, 100 by default; 0 turns it off. It
+        names the action, page, timer or task that ran, once a minute each.
+        See <a href="/docs/deployment#cpu-work">CPU work in a task worker</a>.
     </p>
 
     <h4 id="config-with-dev-bar"><code>withDevBar(bool $enabled): Config</code></h4>

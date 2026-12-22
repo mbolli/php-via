@@ -326,23 +326,31 @@ opcache.jit_buffer_size=32M
         coroutine its own connection or take one from a pool.
     </p>
 
-    <h3 id="cpu-work">CPU work in a child process</h3>
+    <h3 id="cpu-work">CPU work in a task worker</h3>
     <p>
-        A report, an image or a large export keeps the CPU busy, and no hook makes that suspend. Run it in a
-        process of its own: the action waits for the result, and the worker goes on serving its other tabs.
+        A report, an image or a large export keeps the CPU busy, and no hook makes that suspend. Run it with
+        <a href="/docs/api#context-offload"><code>offload()</code></a> in a process of its own: the action waits for
+        the result, and the worker goes on serving its other tabs.
     </p>
     {% code 'php' %}{% verbatim %}
-use OpenSwoole\Coroutine\System;
+$config->withTaskWorkers(2);   // 2 processes, so 2 jobs at a time
 
-$c->action(function () use ($total): void {
-    $run = System::exec('php ' . escapeshellarg(__DIR__ . '/bin/report.php'));
-    $total->setValue(trim($run['output']));
+final class Report {
+    public static function total(int $year): int { /* 200 ms of work */ }
+}
+
+$c->action(function (Context $c) use ($total): void {
+    $total->setValue($c->offload(Report::total(...), [2026]));
 }, 'report');
     {% endverbatim %}{% endcode %}
     <p>
-        In a test with visitors asking for 200&nbsp;ms of CPU work every second, about 40% of the other visitors' clicks
-        took over 100&nbsp;ms when the action did the work itself, and none when a child process did. Pass every argument
-        that comes from a visitor through <code>escapeshellarg()</code>, and limit how many run at once.
+        In a test with visitors asking for 200&nbsp;ms of CPU work every second, 39% of the other visitors' clicks
+        took over 100&nbsp;ms when the action did the work itself, and none with <code>offload()</code>.
+    </p>
+    <p>
+        php-via logs a warning when a worker is blocked for 100&nbsp;ms or longer, with the action, page, timer or
+        task that ran. <a href="/docs/api#config-with-blocked-worker-warning"><code>withBlockedWorkerWarning()</code></a>
+        changes the limit or turns it off.
     </p>
 
     <h3 id="hooks-bugs">OpenSwoole 26.2 bugs and workarounds</h3>
