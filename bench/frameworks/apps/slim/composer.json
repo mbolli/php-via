@@ -1,0 +1,12 @@
+{
+    "name": "php-via-bench/slim",
+    "type": "project",
+    "require": {
+        "php": "^8.4",
+        "nyholm/psr7": "^1.8",
+        "nyholm/psr7-server": "^1.1",
+        "slim/slim": "^4.16",
+        "slim/twig-view": "^3.4"
+    },
+    "config": {"optimize-autoloader": true, "classmap-authoritative": true}
+}

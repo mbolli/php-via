@@ -1,0 +1,13 @@
+{
+    "name": "php-via-bench/livewire",
+    "type": "project",
+    "require": {
+        "php": "^8.4",
+        "laravel/framework": "^13.0",
+        "laravel/octane": "^2.28",
+        "livewire/livewire": "^4.4"
+    },
+    "autoload": {"psr-4": {"App\\": "app/"}, "files": ["../shared/bench.php"]},
+    "scripts": {"post-autoload-dump": ["@php artisan package:discover --ansi"]},
+    "config": {"optimize-autoloader": true, "classmap-authoritative": true}
+}

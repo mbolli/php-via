@@ -1,0 +1,14 @@
+{
+    "name": "php-via-bench/symfony",
+    "type": "project",
+    "require": {
+        "php": "^8.4",
+        "symfony/console": "^8.2",
+        "symfony/framework-bundle": "^8.2",
+        "symfony/mercure-bundle": "^0.7",
+        "symfony/security-csrf": "^8.2",
+        "symfony/twig-bundle": "^8.2"
+    },
+    "autoload": {"psr-4": {"App\\": "src/"}},
+    "config": {"optimize-autoloader": true, "classmap-authoritative": true}
+}

@@ -1,0 +1,7 @@
+*
+!composer.json
+!composer.lock
+!src
+!bench/frameworks
+**/vendor
+**/var

@@ -1,0 +1,7 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+(new Symfony\Bundle\FrameworkBundle\Console\Application(new App\Kernel(getenv('BENCH_KERNEL') ?: 'prod', false)))->run();

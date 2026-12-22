@@ -6,6 +6,7 @@
 !/bench/capacity/
 !/bench/profile/
 !/bench/datastar-sdk/
+!/bench/frameworks/
 /tmp/
 /website/node_modules/
 /website/vendor/
