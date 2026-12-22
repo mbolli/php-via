@@ -346,10 +346,10 @@ Measured 2026-08-26 with ext-brotli 0.21.0 against **real captured Game-of-Life 
 | 8 | 13,577 KB | 25.9 GB | 49.5:1 | 1,094 µs |
 | 11 | 31,474 KB | 60.0 GB | 75.3:1 | **94,551 µs** |
 
-**The encoder is lazy but saturating.** At init it costs ~7 KB. It grows as the stream feeds it
+**The encoder is lazy but saturating.** At init it costs ~7 KB, and the first write, even a 14-byte keep-alive, takes it to ~264 KB at level 2 (15 KB at level 1). It grows as the stream feeds it
 and plateaus after roughly 8 MB of traffic (measured identical at 8 MB, 64 MB and 256 MB fed)
 and never shrinks. So the cost is driven by traffic, not connection count: an idle stream stays
-near 7 KB, and the 2,000-connection column above only applies to 2,000 *busy* streams.
+near 0.3 MB at level 2, and the 2,000-connection column above only applies to 2,000 *busy* streams.
 
 That is why the existing 2,000-connection result in this document does not contradict it: that
 run held connections against a low-volume counter, so the ring buffers never grew.

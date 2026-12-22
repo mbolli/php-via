@@ -7,7 +7,7 @@ php-via, measured with one load generator. Results are in [RESULTS.md](RESULTS.m
 ./run.sh                                                    # builds the image, three rounds, about 75 minutes
 ROUNDS=1 TARGETS="slim:fpm php-via:openswoole" SCENARIOS=page ./run.sh
 OPTIONS="tabs=1000 poll=5" SCENARIOS=live ./run.sh          # options of bench.php
-WORKERS=8 TARGETS="slim:openswoole php-via:openswoole" SCENARIOS=block ./run.sh   # OpenSwoole workers, default 2
+WORKERS=8 TARGETS="slim:openswoole php-via:openswoole" SCENARIOS=page ./run.sh   # OpenSwoole workers, default 2
 SERVER_CPUS=0,1 CLIENT_CPUS=2-5 ./run.sh                    # the cores of server and generator
 ```
 
@@ -57,6 +57,8 @@ all tabs with `shareRender`, the Mercure app renders it once and publishes it, t
   php-via with those of Mercure.
 - `idle` closes the connection of a page that is loaded, as a browser does soon after. php-via keeps its stream. Memory
   is that of the processes, without the kernel's socket buffers.
+- `block` runs the OpenSwoole apps with one worker and 2 slow visitors instead of 4, unless `WORKERS` is set. With more
+  workers the result depends on which one the slow visitors land on.
 - `block` counts a click from the moment it was due, so one that queues behind another counts in full.
 - The apps are tiny. In a real one, queries and templates weigh more and the framework less.
 - Symfony UX Live Components, Laravel Reverb and FrankenPHP's worker mode are not covered.
