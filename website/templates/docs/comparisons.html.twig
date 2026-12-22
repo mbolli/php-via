@@ -45,17 +45,17 @@
             <tr><th></th><th>CPU per page view</th><th>CPU per click</th><th>Memory, 2,000 idle tabs</th><th>Clicks over 100&nbsp;ms while others compute</th></tr>
         </thead>
         <tbody>
-            <tr><td>php-via</td><td>0.26&nbsp;ms</td><td>0.04&nbsp;ms</td><td>879&nbsp;MB</td><td>64%</td></tr>
-            <tr><td>Slim</td><td>0.20&nbsp;ms</td><td>0.04&nbsp;ms</td><td>29&nbsp;MB</td><td>46%</td></tr>
-            <tr><td>Symfony</td><td>0.36&nbsp;ms</td><td>0.17&nbsp;ms</td><td>36&nbsp;MB</td><td>42%</td></tr>
-            <tr><td>Laravel</td><td>1.04&nbsp;ms</td><td>0.83&nbsp;ms</td><td>133&nbsp;MB</td><td>57%</td></tr>
-            <tr><td>Laravel with Livewire</td><td>2.09&nbsp;ms</td><td>1.62&nbsp;ms</td><td>162&nbsp;MB</td><td>52%</td></tr>
+            <tr><td>php-via</td><td>0.26&nbsp;ms</td><td>0.04&nbsp;ms</td><td>879&nbsp;MB</td><td>39%</td></tr>
+            <tr><td>Slim</td><td>0.20&nbsp;ms</td><td>0.04&nbsp;ms</td><td>29&nbsp;MB</td><td>38%</td></tr>
+            <tr><td>Symfony</td><td>0.36&nbsp;ms</td><td>0.17&nbsp;ms</td><td>36&nbsp;MB</td><td>40%</td></tr>
+            <tr><td>Laravel</td><td>1.04&nbsp;ms</td><td>0.83&nbsp;ms</td><td>133&nbsp;MB</td><td>39%</td></tr>
+            <tr><td>Laravel with Livewire</td><td>2.09&nbsp;ms</td><td>1.62&nbsp;ms</td><td>162&nbsp;MB</td><td>48%</td></tr>
         </tbody>
     </table>
     <p>
         php-via keeps a context, a stream and a Brotli encoder for every open tab, and the others keep nothing. With
-        <code>withBrotli(dynamicLevel: 1)</code> the 2,000 tabs take 251&nbsp;MB. In the last column, four visitors
-        each ask for 200&nbsp;ms of CPU work every second. On PHP-FPM with eight children no click took that long in any
+        <code>withBrotli(dynamicLevel: 1)</code> the 2,000 tabs take 251&nbsp;MB. In the last column, the apps
+        run on one worker, and two visitors each ask for 200&nbsp;ms of CPU work every second. On PHP-FPM with eight children no click took that long in any
         framework, and in php-via none does when the work runs
         <a href="/docs/deployment#cpu-work">in a child process</a>, which the other frameworks can do too.
     </p>

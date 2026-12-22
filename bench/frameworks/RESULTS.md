@@ -118,8 +118,9 @@ per tab and second. The CPU with 2,000 idle tabs was 1.2% of a core; this scenar
 
 ## Clicking while others keep the CPU busy
 
-64 visitors click their counter twice a second. 4 others each ask for 200 ms of CPU work every second, 40% of the two
-cores. The figures are for the clicks.
+64 visitors click their counter twice a second while others each ask for 200 ms of CPU work every second: 4 on FPM
+with two cores, 2 on OpenSwoole with one worker, so the work takes 40% of the CPU in both. The figures are for the
+clicks.
 
 | | p50 | p90 | p99 | Over 100 ms |
 |---|---|---|---|---|
@@ -129,24 +130,18 @@ cores. The figures are for the clicks.
 | Symfony | 1 ms | 4 ms | 7 ms | 0% |
 | Laravel | 3 ms | 7 ms | 11 ms | 0% |
 | Laravel with Livewire | 8 ms | 15 ms | 25 ms | 0% |
-| **OpenSwoole, two workers** | | | | |
-| Symfony | 54 ms | 232 ms | 296 ms | 42% |
-| Slim | 56 ms | 247 ms | 373 ms | 46% |
-| Laravel with Livewire (Octane) | 110 ms | 353 ms | 477 ms | 52% |
-| Laravel (Octane) | 143 ms | 360 ms | 521 ms | 57% |
-| php-via | 198 ms | 457 ms | 618 ms | 64% |
-| **OpenSwoole, eight workers** | | | | |
-| Slim | 0.2 ms | 126 ms | 295 ms | 11% |
-| php-via | 0.4 ms | 217 ms | 477 ms | 18% |
-| Symfony | 0.6 ms | 110 ms | 272 ms | 11% |
-| Laravel (Octane) | 2 ms | 108 ms | 338 ms | 10% |
-| Laravel with Livewire (Octane) | 4 ms | 61 ms | 286 ms | 9% |
+| **OpenSwoole, one worker** | | | | |
+| Slim | 0.4 ms | 320 ms | 395 ms | 38% |
+| php-via | 0.6 ms | 340 ms | 410 ms | 39% |
+| Laravel (Octane) | 3 ms | 331 ms | 378 ms | 39% |
+| Symfony | 1 ms | 360 ms | 421 ms | 40% |
+| Laravel with Livewire (Octane) | 73 ms | 377 ms | 444 ms | 48% |
 
-A worker that computes answers nobody else until it is done. FPM gives a click to a free child, and the kernel shares
-the cores between the children. On OpenSwoole a request or connection can land on the busy worker. A click in php-via
-can wait twice: for the worker that accepts the action, and for the one that holds the tab's stream. More workers make
-that rarer and do not remove it, so long CPU work belongs in a separate process. With
-`OpenSwoole\Coroutine\System::exec()` running the work in a child process, php-via on two workers had a median of 0.2 ms,
-a p99 of 4 ms and no click over 100 ms (two rounds). Waiting for a database or an HTTP API
-is another case, which this scenario does not measure. The medians on two workers varied a lot between rounds (Symfony
-3 to 78 ms), the share over 100 ms by up to 14 points.
+A worker that computes answers nobody else until it is done, in every framework here. FPM gives a click to a free
+child, and the kernel shares the cores between the children. The scenario uses one OpenSwoole worker because with
+several the result depends on which worker the slow visitors land on: php-via on two workers had 40 to 67% of its clicks
+over 100 ms in four rounds of the same test.
+
+Long CPU work belongs in a separate process. With `OpenSwoole\Coroutine\System::exec()` running it in a child process,
+php-via on two workers had a median of 0.2 ms, a p99 of 4 ms and no click over 100 ms (two rounds, 4 slow visitors).
+Waiting for a database or an HTTP API is another case, which this scenario does not measure.

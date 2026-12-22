@@ -340,8 +340,8 @@ $c->action(function () use ($total): void {
 }, 'report');
     {% endverbatim %}{% endcode %}
     <p>
-        With four visitors asking for 200&nbsp;ms of CPU work every second, 64% of the other visitors' clicks took
-        over 100&nbsp;ms when the action did the work itself, and none when a child process did. Pass every argument
+        In a test with visitors asking for 200&nbsp;ms of CPU work every second, about 40% of the other visitors' clicks
+        took over 100&nbsp;ms when the action did the work itself, and none when a child process did. Pass every argument
         that comes from a visitor through <code>escapeshellarg()</code>, and limit how many run at once.
     </p>
 

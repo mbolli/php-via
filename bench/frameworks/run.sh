@@ -15,9 +15,12 @@ for round in $(seq "$ROUNDS"); do
     for target in $list; do
       # Mercure only changes how open tabs hear about a change; the rest is plain Symfony.
       case $target-$scenario in symfony-mercure:*-live | symfony-mercure:*-board) ;; symfony-mercure:*) continue ;; esac
+      # One worker, so the result does not depend on which worker the slow visitors land on; half of them, as it has one core.
+      workers=$WORKERS extra=
+      case $target-$scenario in *:openswoole-block) [ -n "$WORKERS" ] || { workers=1; extra=slow=2; } ;; esac
       docker run --rm --init --cpuset-cpus "$SERVER_CPUS,$CLIENT_CPUS" --memory 4g --tmpfs /tmp:exec --shm-size 512m --network none \
-        -e SERVER_CPUS="$SERVER_CPUS" -e CLIENT_CPUS="$CLIENT_CPUS" -e FPM_CHILDREN="$FPM_CHILDREN" -e WORKERS="$WORKERS" \
-        php-via-bench "$target" "$scenario" round="$round" $OPTIONS | tee -a "$OUT"
+        -e SERVER_CPUS="$SERVER_CPUS" -e CLIENT_CPUS="$CLIENT_CPUS" -e FPM_CHILDREN="$FPM_CHILDREN" -e WORKERS="$workers" \
+        php-via-bench "$target" "$scenario" round="$round" $extra $OPTIONS | tee -a "$OUT"
     done
   done
 done
