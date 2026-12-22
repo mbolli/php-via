@@ -11,6 +11,16 @@ All notable changes to php-via will be documented in this file.
   1,000 tabs of the Leaderboard example update. See
   [Broadcasting](https://via.zweiundeins.gmbh/docs/broadcasting#timing).
 - **One write per update.** A sync's HTML and signals reach the tab in one write, compressed once.
+- **Broadcasts skip pages without a stream**, such as one a crawler loaded, or a tab between two streams.
+  The connect renders what the page missed. A click with 500 such pages open costs 1.9 ms of CPU instead of
+  9.3 ms.
+- **The Dev Bar counts shared renders** as `cache.hits` on the span around them, instead of listing one span
+  per tab.
+
+### Fixed
+
+- Reading the data of a session that has none no longer leaves an entry in memory for good (one worker).
+- The Dev Bar's trace list keeps updating after 100 traces.
 
 ### Changed
 
