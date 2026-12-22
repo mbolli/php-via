@@ -138,7 +138,6 @@ function plainFailingBody(array $parts): StreamInterface {
 function plainRequest(Via $via, string $method, string $uri, array $headers = [], array $cookies = [], string $body = ''): FakeStaticResponse {
     $handler = (new ReflectionProperty(Via::class, 'requestHandler'))->getValue($via);
     assert($handler instanceof RequestHandler);
-    $handler->setRoutes($via->getRouter()->getRoutes());
     $response = new FakeStaticResponse();
     $handler->handleRequest(new FakeRequest($method, $uri, $headers, $cookies, $body), $response);
 

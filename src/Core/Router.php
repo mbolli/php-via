@@ -48,9 +48,21 @@ class Router {
      * @return null|callable Handler if route matches, null otherwise
      */
     public function matchRoute(string $path, array &$params = []): ?callable {
-        foreach ($this->routes as $route => $handler) {
+        $route = $this->matchPattern($path, $params);
+
+        return $route === null ? null : $this->routes[$route];
+    }
+
+    /**
+     * The registered pattern that matches the given path, such as '/users/{id}', or null. Several patterns can
+     * share one handler, so the pattern, not the handler, says which route's middleware and scope apply.
+     *
+     * @param array<string, string> $params Output array for extracted parameters, see matchRoute()
+     */
+    public function matchPattern(string $path, array &$params = []): ?string {
+        foreach (array_keys($this->routes) as $route) {
             if ($this->isRouteMatch($route, $path, $params)) {
-                return $handler;
+                return $route;
             }
         }
 

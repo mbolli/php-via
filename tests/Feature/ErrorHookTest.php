@@ -69,7 +69,6 @@ function errorHookSentSignals(Context $page): array {
 function errorHookGet(Via $via, string $path): array {
     $handler = (new ReflectionProperty(Via::class, 'requestHandler'))->getValue($via);
     assert($handler instanceof RequestHandler);
-    $handler->setRoutes($via->getRouter()->getRoutes());
 
     $request = new Request();
     $request->server = ['request_uri' => $path, 'request_method' => 'GET'];

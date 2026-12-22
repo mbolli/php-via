@@ -41,7 +41,6 @@ final class RecordingEngine implements TemplateEngine {
 function templatePageResponse(Via $via, string $path): FakeStaticResponse {
     $handler = (new ReflectionProperty(Via::class, 'requestHandler'))->getValue($via);
     assert($handler instanceof RequestHandler);
-    $handler->setRoutes($via->getRouter()->getRoutes());
     $request = new Request();
     $request->server = ['request_uri' => $path, 'request_method' => 'GET'];
     $request->header = [];

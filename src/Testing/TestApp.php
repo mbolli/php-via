@@ -245,8 +245,6 @@ final class TestApp {
             throw new \LogicException('This TestApp is shut down.');
         }
 
-        $this->handler->setRoutes($this->via->getRouter()->getRoutes());
-
         return $this->capture($fn);
     }
 

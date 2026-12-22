@@ -641,10 +641,8 @@ describe('the static dir lookup', function (): void {
         $via = createVia((new Config())->withStaticDir($dir));
         $via->page('/about', fn (Context $c) => $c->view(fn (): string => '<p>ROUTE about</p>'));
         $via->page('/feed.xml', fn (Context $c) => $c->view(fn (): string => '<p>ROUTE feed</p>'));
-        $handler = requestHandlerFor($via);
-        $handler->setRoutes($via->getRouter()->getRoutes());
 
-        return $handler;
+        return requestHandlerFor($via);
     };
 
     $get = function (RequestHandler $handler, string $path): FakeStaticResponse {
