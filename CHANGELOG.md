@@ -4,6 +4,18 @@ All notable changes to php-via will be documented in this file.
 
 ## [Unreleased]
 
+### Breaking changes
+
+0.15 removes what 0.14 announced. Coming from 0.13, go to 0.14 first, where most old names throw an exception that
+names the replacement. See [Upgrading](https://via.zweiundeins.gmbh/docs/upgrading#to-0-15).
+
+- **`Config::withBroadcastCoalescing()` is gone.** Broadcasts inside a coroutine always share the next flush. Call
+  `$app->flushBroadcasts()` where one has to land before the next step.
+- **The methods renamed in 0.14 are undefined**, such as `Via::onStart()`, `Context::onDisconnect()`,
+  `Signal::text()` and `Config::withContextCleanupDelay()`.
+- **`#[OnDisconnect]` is gone, and PHP ignores it silently:** the page mounts and the method never runs. Search
+  for `OnDisconnect` before you upgrade and use `#[OnCleanup]`.
+
 ### Improvements
 
 - **A long broadcast no longer blocks the worker.** A flush pauses after every 8 ms of rendering, so other

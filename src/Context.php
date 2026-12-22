@@ -17,7 +17,6 @@ use Mbolli\PhpVia\Rendering\Bootstrap;
 use Mbolli\PhpVia\Rendering\Html;
 use Mbolli\PhpVia\Rendering\TemplateEngine;
 use Mbolli\PhpVia\Rendering\ViewCache;
-use Mbolli\PhpVia\Support\Removed;
 use Mbolli\PhpVia\Tracing\Tracer;
 use OpenSwoole\Timer;
 use starfederation\datastar\enums\ElementPatchMode;
@@ -694,13 +693,6 @@ class Context {
     }
 
     /**
-     * @deprecated removed in 0.14; throws and names onCleanup()
-     */
-    public function onDisconnect(callable $callback): never {
-        Removed::method('Context::onDisconnect()', 'Use $c->onCleanup($fn): it runs at the same moment, when the context is destroyed.');
-    }
-
-    /**
      * Create a timer that will be automatically cleaned up with the context.
      * A throw from the callback is logged and the timer keeps running.
      *
@@ -1124,15 +1116,6 @@ class Context {
         $data += ['contextId' => $this->id, 'currentRoute' => $this->route, 'basePath' => $this->app->getSettings()->basePath] + $this->documentData();
 
         return $this->app->getViewRenderer()->renderTemplate($template, $data, $block);
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names getTwig()->createTemplate()
-     *
-     * @param array<string, mixed> $data
-     */
-    public function renderString(string $template, array $data = []): never {
-        Removed::method('Context::renderString()', 'Render a template held as a string with $app->getTwig()->createTemplate($template)->render($data).');
     }
 
     /**

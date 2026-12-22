@@ -7,7 +7,7 @@ php-via is a PHP library (MIT) that turns a standard PHP process into a persiste
 ## Documentation
 
 - [Getting Started](https://via.zweiundeins.gmbh/docs/getting-started): Installation, requirements, your first app
-- [Upgrading to 0.14](https://via.zweiundeins.gmbh/docs/upgrading): Taking a 0.13 app to 0.14, in the order the errors appear, with a worked example
+- [Upgrading](https://via.zweiundeins.gmbh/docs/upgrading): What 0.15 removes, and taking a 0.13 app to 0.14, in the order the errors appear, with a worked example
 - [Signals](https://via.zweiundeins.gmbh/docs/signals): Reactive state primitives, scoping, sharing state across contexts
 - [Actions](https://via.zweiundeins.gmbh/docs/actions): Server-side event handlers triggered from the browser
 - [Views](https://via.zweiundeins.gmbh/docs/views): Closure and template views, shared update renders, block rendering

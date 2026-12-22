@@ -264,9 +264,7 @@ public function setUsername(Context $ctx): void { }     // one action for the se
     <p>
         Annotate a method with <code>#[OnCleanup]</code> to run cleanup when the context is destroyed.
         The method receives the <code>Context</code>. Several methods may carry the attribute; they run in
-        declaration order, after reactive properties are re-hydrated from their signals. A class that still uses
-        <code>#[OnDisconnect]</code> throws at <code>mount()</code> and <code>component()</code>:
-        <code>#[OnCleanup]</code> runs at the same moment.
+        declaration order, after reactive properties are re-hydrated from their signals.
     </p>
     {% code 'php' %}{% verbatim %}
 use Mbolli\PhpVia\Attributes\OnCleanup;

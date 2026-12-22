@@ -51,7 +51,6 @@ use Mbolli\PhpVia\Support\ErrorHooks;
 use Mbolli\PhpVia\Support\IdGenerator;
 use Mbolli\PhpVia\Support\LogBuffer;
 use Mbolli\PhpVia\Support\Logger;
-use Mbolli\PhpVia\Support\Removed;
 use Mbolli\PhpVia\Support\RequestLogger;
 use Mbolli\PhpVia\Support\SignalId;
 use Mbolli\PhpVia\Support\Stats;
@@ -348,10 +347,6 @@ class Via {
         $this->stats = new Stats(fn (): array => ['active_sse' => array_sum($this->activeSseCount), 'active_contexts' => \count($this->contexts)]);
         $this->errorHooks = new ErrorHooks($this->log(...));
 
-        if (!$this->settings->broadcastCoalescingEnabled) {
-            $this->log('warn', 'Config::withBroadcastCoalescing(false) is deprecated and goes in php-via 0.15. Call '
-                . '$app->flushBroadcasts() where a broadcast has to land before the next step.');
-        }
         $this->warnStaleDatastarPin();
 
         // Dev Bar tracing substrate. Allocated here (master process, before fork)
@@ -442,13 +437,6 @@ class Via {
      */
     public function getContextSessionId(string $contextId): ?string {
         return $this->contextSessions[$contextId] ?? null;
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names getConfig()
-     */
-    public function config(): never {
-        Removed::method('Via::config()', 'Use $app->getConfig(); the Config is frozen once new Via() has it.');
     }
 
     /**
@@ -684,7 +672,6 @@ class Via {
      *                               The factory should return an instance of $class.
      *
      * @throws \InvalidArgumentException if $class has no public view(Context) method
-     * @throws \LogicException           if $class still uses the removed #[OnDisconnect]
      */
     public function mount(string $class, string $route, ?callable $factory = null): RouteDefinition {
         $meta = ClassMetadata::analyze($class);
@@ -824,8 +811,8 @@ class Via {
      * publishes it once, however often it was broadcast: at the end of the current event-loop
      * turn when the worker's last flush started at least Config::getBroadcastTickMs() ago and
      * ended at least half that ago, otherwise as soon as both have passed. Views render the state
-     * as it is then; call flushBroadcasts() to force it. Outside a coroutine, during shutdown, or
-     * with Config::withBroadcastCoalescing(false), it renders before returning, and the publish is
+     * as it is then; call flushBroadcasts() to force it. Outside a coroutine
+     * or during shutdown it renders before returning, and the publish is
      * sent by this call or, when another coroutine is publishing, by that one. When the scope's
      * fan-out is already running in another coroutine, that fan-out runs once more for it instead,
      * and after 8 passes in a row the next flush renders it, except during shutdown, which drops it.
@@ -839,7 +826,7 @@ class Via {
     public function broadcast(string $scope): void {
         $scope = Scope::resolve($scope, null, 'Via::broadcast()');
 
-        if ($this->shouldCoalesce($scope)) {
+        if ($this->shouldCoalesce()) {
             $this->tracer?->span('broadcast.schedule', static fn () => null, ['scope' => $scope], 'sse');
             $this->markDirty($scope, publish: true);
             $this->rememberCallerMark($scope);
@@ -960,13 +947,6 @@ class Via {
      */
     public function countClients(string $scope): int {
         return $this->app->countClients(Scope::resolve($scope, null, 'Via::countClients()'), $this->readEpochs->current());
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names getLocalContexts()
-     */
-    public function getContextsByScope(string $scope): never {
-        Removed::method('Via::getContextsByScope()', 'Use $app->getLocalContexts($scope); it lists the contexts of this worker only.');
     }
 
     /**
@@ -1552,20 +1532,6 @@ class Via {
     }
 
     /**
-     * @deprecated removed in 0.14; throws and names onWorkerStart()
-     */
-    public function onStart(callable $callback): never {
-        Removed::method('Via::onStart()', 'Use $app->onWorkerStart($fn). It runs in every worker and passes the worker id: run work meant for one worker where $workerId === 0.');
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names onWorkerStop()
-     */
-    public function onShutdown(callable $callback): never {
-        Removed::method('Via::onShutdown()', 'Use $app->onWorkerStop($fn). It runs in every worker and passes the worker id.');
-    }
-
-    /**
      * Register a recurring server timer that fires every $ms milliseconds.
      *
      * Unlike Context::setInterval() (per-tab), this timer is not tied to a connection. Use it
@@ -1747,13 +1713,6 @@ class Via {
      */
     public function getClients(): array {
         return $this->app->getClients($this->readEpochs->current());
-    }
-
-    /**
-     * @deprecated removed in 0.14; throws and names getStats()
-     */
-    public function getRenderStats(): never {
-        Removed::method('Via::getRenderStats()', 'Use $app->getStats()->getStats().');
     }
 
     /**
@@ -3150,9 +3109,8 @@ class Via {
     /**
      * Whether a broadcast from the current code is marked for the next flush instead of run now.
      */
-    private function shouldCoalesce(?string $scope = null): bool {
-        return ($this->settings->broadcastCoalescingEnabled || ($scope !== null && $this->settings->broadcastThrottleMs($scope) > 0))
-            && !$this->shuttingDown && Coroutine::getCid() > 0;
+    private function shouldCoalesce(): bool {
+        return !$this->shuttingDown && Coroutine::getCid() > 0;
     }
 
     /**
@@ -3160,8 +3118,7 @@ class Via {
      */
     private function receiveBroadcast(string $scope): void {
         // pipeMessage runs in a coroutine on OpenSwoole 26, but a started worker can schedule without one.
-        $coalesce = $this->settings->broadcastCoalescingEnabled || $this->settings->broadcastThrottleMs($scope) > 0;
-        if ($coalesce && !$this->shuttingDown && ($this->workerStarted || Coroutine::getCid() > 0)) {
+        if (!$this->shuttingDown && ($this->workerStarted || Coroutine::getCid() > 0)) {
             $this->markDirty($scope, publish: false);
             $this->scheduleFlush();
 

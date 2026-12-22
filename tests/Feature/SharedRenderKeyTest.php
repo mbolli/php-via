@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Mbolli\PhpVia\Config;
 use Mbolli\PhpVia\Context;
 use Mbolli\PhpVia\Via;
 
@@ -12,7 +11,7 @@ use Mbolli\PhpVia\Via;
  */
 
 function sharedKeyApp(): Via {
-    return createVia((new Config())->withBroadcastCoalescing(false));
+    return createVia();
 }
 
 /** @return list<string> */

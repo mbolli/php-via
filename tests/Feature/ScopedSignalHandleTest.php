@@ -14,7 +14,7 @@ use Mbolli\PhpVia\Via;
  */
 
 function handleWorker(SharedSignalStore $store): Via {
-    $app = new Via((new Config())->withLogLevel('error')->withBroadcastCoalescing(false));
+    $app = new Via((new Config())->withLogLevel('error'));
     $app->setSharedSignalStore($store);
 
     return $app;

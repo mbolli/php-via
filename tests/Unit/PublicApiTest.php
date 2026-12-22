@@ -65,7 +65,7 @@ test('the Config getters 0.13.1 shipped still answer, from what the setters set'
     ;
 
     $shipped = ['getTwigCacheDir', 'getStaticDir', 'getStaticCacheControl', 'getSsePollIntervalMs', 'getSseKeepAliveMs', 'getSseMaxQueuedBytes',
-        'isBroadcastCoalescingEnabled', 'getBroadcastTickMs', 'getHost', 'getPort', 'getLogLevel', 'getTemplateDir', 'getShellTemplate',
+        'getBroadcastTickMs', 'getHost', 'getPort', 'getLogLevel', 'getTemplateDir', 'getShellTemplate',
         'getBasePath', 'getSwooleSettings', 'getSecureCookie', 'getSessionCookieSameSite', 'isSessionCookiePartitioned', 'getFrameAncestors',
         'getTrustedOrigins', 'getAllowMissingOrigin', 'getStrictTabSignals', 'getActionRateLimit', 'getActionRateWindow', 'getGcIntervalMs',
         'getContextCleanupDelayMs', 'getContextConnectTimeoutMs', 'getContextRevivalWindowMs', 'getSslCertFile', 'getSslKeyFile', 'isHttps',

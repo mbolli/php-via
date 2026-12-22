@@ -7,7 +7,6 @@ namespace Mbolli\PhpVia\Composition;
 use Mbolli\PhpVia\Attributes\Action;
 use Mbolli\PhpVia\Attributes\Broadcast;
 use Mbolli\PhpVia\Attributes\OnCleanup;
-use Mbolli\PhpVia\Attributes\OnDisconnect;
 use Mbolli\PhpVia\Attributes\Persist;
 use Mbolli\PhpVia\Attributes\Signal;
 use Mbolli\PhpVia\Scope;
@@ -56,7 +55,6 @@ final class ClassMetadata {
      * @param class-string $class
      *
      * @throws \InvalidArgumentException if the class has no public view(Context) method
-     * @throws \LogicException           if a method carries the removed #[OnDisconnect]
      */
     public static function analyze(string $class): self {
         if (isset(self::$cache[$class])) {
@@ -137,14 +135,6 @@ final class ClassMetadata {
         $onCleanup = [];
         foreach ($rc->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
             $methodName = $method->getName();
-
-            // @phpstan-ignore classConstant.deprecatedClass (this guard is why the class still exists)
-            if ($method->getAttributes(OnDisconnect::class) !== []) {
-                throw new \LogicException(
-                    "{$class}::{$methodName}() uses #[OnDisconnect], which was removed in php-via 0.14. "
-                    . 'Use #[OnCleanup]: it runs at the same moment, when the context is destroyed.'
-                );
-            }
 
             $actionAttr = self::getMethodAttr($method, Action::class);
             if ($actionAttr instanceof Action) {

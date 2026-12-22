@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Mbolli\PhpVia\Attributes\Action;
 use Mbolli\PhpVia\Attributes\Broadcast;
 use Mbolli\PhpVia\Attributes\OnCleanup;
-use Mbolli\PhpVia\Attributes\OnDisconnect;
 use Mbolli\PhpVia\Attributes\Persist;
 use Mbolli\PhpVia\Attributes\Signal;
 use Mbolli\PhpVia\Composition\ClassMetadata;
@@ -58,13 +57,6 @@ final class CompositionMetaFixture {
 final class CompositionNoViewFixture {
     #[Signal]
     public int $count = 0;
-}
-
-final class CompositionOnDisconnectFixture {
-    public function view(Context $ctx): void {}
-
-    #[OnDisconnect]
-    public function a(Context $ctx): void {}
 }
 
 describe('ClassMetadata signal scopes', function (): void {
@@ -151,12 +143,6 @@ describe('ClassMetadata validation', function (): void {
     test('class without view() throws', function (): void {
         expect(fn () => ClassMetadata::analyze(CompositionNoViewFixture::class))
             ->toThrow(InvalidArgumentException::class)
-        ;
-    });
-
-    test('the removed #[OnDisconnect] throws and names #[OnCleanup]', function (): void {
-        expect(fn () => ClassMetadata::analyze(CompositionOnDisconnectFixture::class))
-            ->toThrow(LogicException::class, 'Use #[OnCleanup]')
         ;
     });
 });

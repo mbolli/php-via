@@ -6,7 +6,6 @@ use Mbolli\PhpVia\Attributes\Action;
 use Mbolli\PhpVia\Attributes\Broadcast;
 use Mbolli\PhpVia\Attributes\Persist;
 use Mbolli\PhpVia\Attributes\Signal as SignalAttr;
-use Mbolli\PhpVia\Config;
 use Mbolli\PhpVia\Context;
 use Mbolli\PhpVia\Scope;
 use Mbolli\PhpVia\Via;
@@ -127,7 +126,7 @@ describe('signal() after scope()', function (): void {
 
 describe('Scoped signals join their scope', function (): void {
     test('a write reaches every tab that declared the signal, without addScope()', function (string $scope): void {
-        $app = createVia((new Config())->withBroadcastCoalescing(false));
+        $app = createVia();
         $tabs = [];
         foreach (['A', 'B'] as $id) {
             $ctx = semanticsTab($app, $id);
@@ -146,7 +145,7 @@ describe('Scoped signals join their scope', function (): void {
     })->with(['session' => Scope::SESSION, 'custom' => 'room:x', 'global' => Scope::GLOBAL]);
 
     test('scope() called after the signal keeps the scope it joined', function (): void {
-        $app = createVia((new Config())->withBroadcastCoalescing(false));
+        $app = createVia();
         $tabs = [];
         foreach (['A', 'B'] as $id) {
             $ctx = semanticsTab($app, $id);

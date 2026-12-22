@@ -259,15 +259,15 @@ function timedObserver(Via $app, string $scope, array &$flushes, callable $rende
 
 /**
  * One context whose every render reads the value, then waits on I/O while another action writes and
- * broadcasts, for the first $writes renders. With coalescing off that re-runs the pass every time.
+ * broadcasts, for the first $writes renders.
  *
  * @param bool $writerInAction the writes come from a coroutine the first broadcaster started before it broadcast
  * @param bool $shutdown       the worker is shutting down before the first broadcast
  *
  * @return array{renders: int, lastSeen: int, final: int, logs: list<string>, flags: array<string, mixed>}
  */
-function writesDuringRenders(bool $coalescing, bool $selfBroadcast, int $writes = 8, bool $writerInAction = false, bool $shutdown = false): array {
-    $app = app((new Config())->withBroadcastCoalescing($coalescing)->withBroadcastTickMs(5));
+function writesDuringRenders(bool $selfBroadcast, int $writes = 8, bool $writerInAction = false, bool $shutdown = false): array {
+    $app = app((new Config())->withBroadcastTickMs(5));
     $logs = captureLogs($app);
     $scope = 'room:load';
     $value = 1;
@@ -322,15 +322,6 @@ function writesDuringRenders(bool $coalescing, bool $selfBroadcast, int $writes 
     });
 
     return ['renders' => $renders, 'lastSeen' => $lastSeen, 'final' => $value, 'logs' => problems($logs), 'flags' => flags($app)];
-}
-
-/**
- * @param callable(bool): array<string, mixed> $scenario gets whether coalescing is on
- *
- * @return array{off: array<string, mixed>, on: array<string, mixed>}
- */
-function bothModes(callable $scenario): array {
-    return ['off' => $scenario(false), 'on' => $scenario(true)];
 }
 
 /** Hold the worker for $ms without yielding, as a view rendering many contexts does. */
@@ -822,20 +813,16 @@ $cases = [
         return $result;
     },
 
-    'coalescing-off' => static function (): array {
-        $app = app((new Config())->withBroadcastCoalescing(false));
+    'outside-coroutine' => static function (): array {
+        $app = app();
         $state = new CoalesceState();
         observer($app, 'obs', 'room:off', $state);
 
-        $seen = inCoroutine(static function () use ($app, $state): array {
-            $seen = [];
-            for ($i = 0; $i < 3; ++$i) {
-                $app->broadcast('room:off');
-                $seen[] = $state->renders['obs'] ?? 0;
-            }
-
-            return $seen;
-        });
+        $seen = [];
+        for ($i = 0; $i < 3; ++$i) {
+            $app->broadcast('room:off');
+            $seen[] = $state->renders['obs'] ?? 0;
+        }
 
         return ['seen' => $seen];
     },
@@ -909,7 +896,7 @@ $cases = [
     },
 
     'self-broadcast-sync' => static function (): array {
-        $app = app((new Config())->withBroadcastCoalescing(false));
+        $app = app();
         $logs = captureLogs($app);
         $renders = 0;
         $ctx = new Context('self', '/self', $app);
@@ -922,31 +909,21 @@ $cases = [
             return '<div id="self">x</div>';
         });
 
-        inCoroutine(static fn () => $app->broadcast('room:self'));
+        $app->broadcast('room:self');
 
         return ['renders' => $renders, 'logs' => problems($logs), 'flags' => flags($app)];
     },
 
-    'writes-at-cap' => static fn (): array => [
-        'off' => writesDuringRenders(coalescing: false, selfBroadcast: false),
-        'on' => writesDuringRenders(coalescing: true, selfBroadcast: false),
-    ],
+    'writes-at-cap' => static fn (): array => writesDuringRenders(selfBroadcast: false),
 
-    'self-broadcast-under-load' => static fn (): array => [
-        'off' => writesDuringRenders(coalescing: false, selfBroadcast: true),
-        'on' => writesDuringRenders(coalescing: true, selfBroadcast: true),
-    ],
+    'self-broadcast-under-load' => static fn (): array => writesDuringRenders(selfBroadcast: true),
 
-    'writer-started-by-action' => static fn (): array => bothModes(
-        static fn (bool $coalescing): array => writesDuringRenders($coalescing, selfBroadcast: false, writerInAction: true),
-    ),
+    'writer-started-by-action' => static fn (): array => writesDuringRenders(selfBroadcast: false, writerInAction: true),
 
-    'shutdown-at-cap' => static fn (): array => bothModes(
-        static fn (bool $coalescing): array => writesDuringRenders($coalescing, selfBroadcast: false, shutdown: true),
-    ),
+    'shutdown-at-cap' => static fn (): array => writesDuringRenders(selfBroadcast: false, shutdown: true),
 
-    'self-broadcast-once' => static fn (): array => bothModes(static function (bool $coalescing): array {
-        $app = app((new Config())->withBroadcastCoalescing($coalescing)->withBroadcastTickMs(5));
+    'self-broadcast-once' => static function (): array {
+        $app = app((new Config())->withBroadcastTickMs(5));
         $logs = captureLogs($app);
         $renders = 0;
         $ctx = new Context('lazy', '/lazy', $app);
@@ -964,10 +941,10 @@ $cases = [
         inCoroutine(static fn () => $app->broadcast('room:lazy'));
 
         return ['renders' => $renders, 'logs' => problems($logs), 'flags' => flags($app)];
-    }),
+    },
 
-    'self-broadcast-spawned' => static fn (): array => bothModes(static function (bool $coalescing): array {
-        $app = app((new Config())->withBroadcastCoalescing($coalescing)->withBroadcastTickMs(5));
+    'self-broadcast-spawned' => static function (): array {
+        $app = app((new Config())->withBroadcastTickMs(5));
         $logs = captureLogs($app);
         $renders = 0;
         $ctx = new Context('spawn', '/spawn', $app);
@@ -985,10 +962,10 @@ $cases = [
         inCoroutine(static fn () => $app->broadcast('room:spawn'));
 
         return ['renders' => $renders, 'logs' => problems($logs), 'flags' => flags($app)];
-    }),
+    },
 
-    'self-broadcast-after-outside-rerun' => static fn (): array => bothModes(static function (bool $coalescing): array {
-        $app = app((new Config())->withBroadcastCoalescing($coalescing)->withBroadcastTickMs(5));
+    'self-broadcast-after-outside-rerun' => static function (): array {
+        $app = app((new Config())->withBroadcastTickMs(5));
         $logs = captureLogs($app);
         $scope = 'room:steps';
         $value = 0;
@@ -1024,10 +1001,10 @@ $cases = [
         });
 
         return ['renders' => $renders, 'lastSeen' => $lastSeen, 'final' => $value, 'logs' => problems($logs), 'flags' => flags($app)];
-    }),
+    },
 
-    'overtaken-at-cap' => static fn (): array => bothModes(static function (bool $coalescing): array {
-        $app = app((new Config())->withBroadcastCoalescing($coalescing)->withBroadcastTickMs(5));
+    'overtaken-at-cap' => static function (): array {
+        $app = app((new Config())->withBroadcastTickMs(5));
         $logs = captureLogs($app);
         $value = 0;
         $slowCid = null;
@@ -1063,7 +1040,7 @@ $cases = [
         });
 
         return ['final' => $value, 'frames' => frames($ctx), 'logs' => problems($logs), 'flags' => flags($app)];
-    }),
+    },
 
     'ping-pong' => static function (): array {
         $app = app();
@@ -1136,26 +1113,21 @@ $cases = [
     },
 
     'single-publisher' => static function (): array {
-        $result = [];
-        foreach (['coalescing' => true, 'synchronous' => false] as $label => $coalescing) {
-            $broker = new CoalesceBroker();
-            $broker->yieldUs = 2_000;
-            $app = app((new Config())->withBroker($broker)->withBroadcastCoalescing($coalescing));
+        $broker = new CoalesceBroker();
+        $broker->yieldUs = 2_000;
+        $app = app((new Config())->withBroker($broker));
 
-            inCoroutine(static function () use ($app): void {
-                for ($i = 0; $i < 20; ++$i) {
-                    Coroutine::create(static function () use ($app, $i): void {
-                        $app->broadcast("room:p{$i}");
-                        Coroutine::usleep(($i % 5 + 1) * 1_000);
-                        $app->broadcast("room:p{$i}");
-                    });
-                }
-            });
+        inCoroutine(static function () use ($app): void {
+            for ($i = 0; $i < 20; ++$i) {
+                Coroutine::create(static function () use ($app, $i): void {
+                    $app->broadcast("room:p{$i}");
+                    Coroutine::usleep(($i % 5 + 1) * 1_000);
+                    $app->broadcast("room:p{$i}");
+                });
+            }
+        });
 
-            $result[$label] = ['maxInFlight' => $broker->maxInFlight, 'published' => $broker->published(), 'flags' => flags($app)];
-        }
-
-        return $result;
+        return ['maxInFlight' => $broker->maxInFlight, 'published' => $broker->published(), 'flags' => flags($app)];
     },
 
     'shutdown' => static function (): array {
@@ -1585,24 +1557,6 @@ $cases = [
         });
 
         return ['renders' => $state->renders['o1'] ?? 0];
-    },
-
-    'throttle-coalescing-off' => static function (): array {
-        $app = app((new Config())->withBroadcastCoalescing(false)->withBroadcastThrottle('import:*', 100));
-        $state = new CoalesceState();
-        observer($app, 'imp', 'import:3', $state);
-        observer($app, 'free', 'room:free', $state);
-
-        $sync = inCoroutine(static function () use ($app, $state): array {
-            for ($i = 0; $i < 5; ++$i) {
-                $app->broadcast('import:3');
-                $app->broadcast('room:free');
-            }
-
-            return $state->renders;
-        });
-
-        return ['sync' => $sync, 'final' => $state->renders];
     },
 ];
 
