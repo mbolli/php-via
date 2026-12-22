@@ -68,6 +68,7 @@ describe('over HTTP/1.1', function (): void {
             'early' => '200:42:7:1',
             'moved' => '200:100:1:0',
             'owned' => '7',
+            'before_handover' => '200:8:1',
         ], $r['out']);
     });
 

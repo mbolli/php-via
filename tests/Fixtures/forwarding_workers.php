@@ -11,8 +11,8 @@ declare(strict_types=1);
  *   signals, a script, a cookie, a login that rotates the session, an upload and a download
  * - timeout: an action that outlasts withContextTimeouts(forwardMs: 1000), whose cookie goes out with the next response
  * - crash: the worker holding the tab dies during an action
- * - handover: the stream moves to another worker after an action ran on the old one, while one runs there, and after
- *   the old one sent a server-owned value
+ * - handover: the stream moves to another worker after an action ran on the old one, while one runs there, after
+ *   the old one sent a server-owned value, and while the old one is too busy to hand that value over
  * - norevival: withContextTimeouts(revivalWindowMs: 0), actions from another worker before and after the stream
  *   opened on the page's worker
  *
@@ -58,6 +58,10 @@ $app->page('/p', static function (Context $c) use ($app): void {
         $n->setValue($n->int() + 1);
         $c->sync();
     }, 'bump');
+    $c->action(static function (Context $c) use ($own): void {
+        $own->setValue($own->int() + 1);
+        $c->sync();
+    }, 'own');
     $c->action(static fn () => $s->increment(), 'sess');
     $c->action(static fn () => $r->increment(), 'route');
     $c->action(static fn (Context $c) => $c->execScript('window.__forwarded = 1'), 'script');
@@ -117,6 +121,8 @@ $app->route('GET', '/whoami', new class($app) implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface {
         $held = (string) ($request->getQueryParams()['held'] ?? '');
+        // Without yielding, so the worker handles nothing else meanwhile.
+        for ($until = hrtime(true) + (int) ($request->getQueryParams()['block'] ?? 0) * 1_000_000; hrtime(true) < $until;);
 
         return new Psr7Response(200, [], 'PID:' . getmypid() . ':HELD:' . (int) isset($this->app->contexts[$held])
             . ':DIED:' . (int) $this->app->globalState('died', 0) . ':END');
@@ -390,6 +396,24 @@ function fwdHandover(int $port): void {
     $seen = fwdStream($second, $contextId, $cookie) . fwdDrain($second, 0.3);
     echo 'owned=', fwdLast($seen, 'OWN'), "\n";
     fclose($second);
+
+    // An action reaches the new worker before the old one handed the server-owned value over.
+    [$onA, $pidA] = fwdSocketOn($port, getmypid(), true);
+    [$contextId, $cookie] = fwdPage($onA);
+    fwdAction($onA, $port, 'init', $contextId, $cookie);
+    [$stream, $pidB] = fwdSocketOn($port, $pidA, true);
+    [$onB] = fwdSocketOn($port, $pidB, false);
+    fwrite($onA, "GET /whoami?block=700 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    Coroutine::usleep(50_000);
+    fwrite($stream, 'GET /_sse?datastar=' . rawurlencode((string) json_encode(['via_ctx' => $contextId]))
+        . " HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: text/event-stream\r\nCookie: via_session_id={$cookie}\r\n\r\n");
+    Coroutine::usleep(150_000);
+    $start = microtime(true);
+    [$ownStatus] = fwdAction($onB, $port, 'own', $contextId, $cookie);
+    $waited = microtime(true) - $start;
+    $seen = fwdDrain($stream, 1.0);
+    echo 'before_handover=', $ownStatus, ':', fwdLast($seen, 'OWN'), ':', (int) ($waited > 0.2 && $waited < 2), "\n";
+    fclose($stream);
 }
 
 function fwdNoRevival(int $port): void {
