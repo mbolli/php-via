@@ -305,7 +305,7 @@ body:is(.page-home, .page-px) { --grid-line: rgb(124 134 230 / 0.1); }
   content: '';
   width: 100vw;
   height: 100vh;
-  background: url('/logo-transparent.png') center / contain no-repeat;
+  background: url('/logo-transparent.webp') center / contain no-repeat;
   image-rendering: pixelated;
   opacity: 0.045;
 }
