@@ -45,12 +45,14 @@ use Mbolli\PhpVia\State\SharedSignalStore;
 use Mbolli\PhpVia\State\SharedTable;
 use Mbolli\PhpVia\State\SignalManager;
 use Mbolli\PhpVia\State\SqliteSnapshot;
+use Mbolli\PhpVia\Support\BlockedWorkerWatch;
 use Mbolli\PhpVia\Support\CycleCollector;
 use Mbolli\PhpVia\Support\DatastarBundle;
 use Mbolli\PhpVia\Support\ErrorHooks;
 use Mbolli\PhpVia\Support\IdGenerator;
 use Mbolli\PhpVia\Support\LogBuffer;
 use Mbolli\PhpVia\Support\Logger;
+use Mbolli\PhpVia\Support\Offload;
 use Mbolli\PhpVia\Support\RequestLogger;
 use Mbolli\PhpVia\Support\SignalId;
 use Mbolli\PhpVia\Support\Stats;
@@ -266,6 +268,11 @@ class Via {
 
     /** Set in workerStart: from then on the reactor can run a deferred flush even outside a coroutine. */
     private bool $workerStarted = false;
+
+    /** This process is a task worker, which runs offload() jobs and serves nothing. */
+    private bool $isTaskWorker = false;
+
+    private ?BlockedWorkerWatch $blockedWatch = null;
 
     /** Set by serveInProcess(): this app runs without a server, see Testing\TestApp. */
     private bool $inProcess = false;
@@ -1290,7 +1297,21 @@ class Via {
                 }
             });
 
+            if ($this->settings->taskWorkerNum > 0) {
+                $this->server->on('task', static fn (Server $server, int $taskId, int $fromWorker, mixed $job): array => Offload::answer($job));
+                $this->server->on('finish', static function (): void {});
+            }
+
             $this->server->on('workerStart', function (Server $server, int $workerId): void {
+                if ($server->taskworker) {
+                    $this->isTaskWorker = true;
+                    // Ctrl-C reaches the whole process group, and the master drives the stop.
+                    if (\function_exists('pcntl_signal')) {
+                        pcntl_signal(SIGINT, SIG_IGN);
+                    }
+
+                    return;
+                }
                 $this->workerStarted = true;
                 $this->app->claimWorker($workerId);
                 $this->staticBrotli->setWorkerId($workerId);
@@ -1420,6 +1441,18 @@ class Via {
                     }
                 }
 
+                if ($this->settings->blockedWorkerWarningMs > 0) {
+                    $watch = new BlockedWorkerWatch($this->settings->blockedWorkerWarningMs, function (string $message): void {
+                        $this->log('warn', $message);
+                    });
+                    $id = Timer::tick(BlockedWorkerWatch::TICK_MS, static fn () => $watch->tick());
+
+                    if ($id !== false) {
+                        $this->serverIntervalIds[] = $id;
+                        $this->blockedWatch = $watch;
+                    }
+                }
+
                 // OpenSwoole only calls workerExit while the reactor has something alive. Without
                 // this an idle worker skipped it and ran the shutdown outside any coroutine.
                 Timer::tick(60_000, static function (): void {});
@@ -1456,6 +1489,9 @@ class Via {
             // Called on every reactor pass while coroutines are still alive. Cleanup runs in a
             // coroutine so the SSE loops and hooked I/O in callbacks can finish before max_wait_time.
             $this->server->on('workerExit', function (Server $server, int $workerId): void {
+                if ($this->isTaskWorker) {
+                    return;
+                }
                 if (!$this->shutdownStarted) {
                     Coroutine::create(fn () => $this->runWorkerShutdown());
                 }
@@ -1465,7 +1501,9 @@ class Via {
             // No-op after workerExit; covers a worker that stops without workerExit, in which
             // case the callbacks run outside a coroutine.
             $this->server->on('workerStop', function (Server $server, int $workerId): void {
-                $this->runWorkerShutdown();
+                if (!$this->isTaskWorker) {
+                    $this->runWorkerShutdown();
+                }
             });
 
             $this->server->on('request', function (Request $request, Response $response): void {
@@ -1562,6 +1600,51 @@ class Via {
      */
     public function setInterval(callable $callback, int $ms, bool $everyWorker = false): void {
         $this->serverIntervals[] = [$callback, $ms, $everyWorker];
+    }
+
+    /**
+     * Run a function in a task worker and wait for what it returns, while this worker serves its tabs.
+     *
+     * Context::offload() is the same for actions and pages; this one is for routes and timers.
+     * The function runs in another process: it takes its arguments and returns its result as copies, so pass plain
+     * data, not a Context, a Signal or a database connection. It opens the connections it needs itself, may block, and
+     * cannot broadcast. After a timeout it still runs to its end, and its result is dropped.
+     *
+     * Without a server, as in TestApp, it runs in this process.
+     *
+     * @param callable    $task    a function or a public static method, such as Report::total(...)
+     * @param list<mixed> $args    its arguments
+     * @param float       $timeout seconds to wait, the time in the queue included
+     *
+     * @throws \LogicException           without Config::withTaskWorkers()
+     * @throws \InvalidArgumentException for a closure or a method of an object
+     * @throws \RuntimeException         when $task threw, or no answer came in time
+     */
+    public function offload(callable $task, array $args = [], float $timeout = 30.0): mixed {
+        if ($this->server === null || $this->isTaskWorker) {
+            return Offload::runHere($task, $args);
+        }
+        if ($this->settings->taskWorkerNum === 0) {
+            throw new \LogicException('offload() needs processes to run in: set their number with Config::withTaskWorkers(), such as 2.');
+        }
+
+        return Offload::run($this->server, $task, $args, $timeout);
+    }
+
+    /**
+     * Mark the start of work that could block this worker, for the warning that names it.
+     *
+     * @internal
+     */
+    public function watchBegin(string $label): int {
+        return $this->blockedWatch?->begin($label) ?? 0;
+    }
+
+    /** @internal */
+    public function watchEnd(int $key): void {
+        if ($key > 0) {
+            $this->blockedWatch?->end($key);
+        }
     }
 
     /**
@@ -2440,6 +2523,10 @@ class Via {
             'backlog' => 4096,  // OS accept queue depth (needs net.core.somaxconn ≥ this)
         ];
 
+        if ($settings->taskWorkerNum > 0) {
+            $defaults['task_worker_num'] = $settings->taskWorkerNum;
+        }
+
         // Caller overrides win over the defaults; explicit SSL paths win over both.
         return array_merge($defaults, $settings->swooleSettings, array_filter([
             'ssl_cert_file' => $settings->sslCertFile,
@@ -2672,11 +2759,15 @@ class Via {
             }
 
             $id = Timer::tick($ms, function () use ($callback): void {
+                $watched = $this->watchBegin('a Via::setInterval() timer');
+
                 try {
                     $callback();
                 } catch (\Throwable $e) {
                     $this->log('error', 'Interval callback failed: ' . Logger::describe($e));
                     $this->reportError($e, null, ErrorPhase::Timer);
+                } finally {
+                    $this->watchEnd($watched);
                 }
             });
 

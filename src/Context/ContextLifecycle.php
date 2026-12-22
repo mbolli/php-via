@@ -55,12 +55,16 @@ class ContextLifecycle {
      */
     public function registerTimer(callable $callback, int $ms): int {
         $timerId = Timer::tick($ms, function (mixed ...$args) use ($callback): void {
+            $watched = $this->via->watchBegin('a timer of a tab');
+
             try {
                 $callback(...$args);
             } catch (\Throwable $e) {
                 $context = $this->context->get();
                 $this->via->log('error', 'Interval callback failed: ' . Logger::describe($e), $context);
                 $this->via->reportError($e, $context, ErrorPhase::Timer);
+            } finally {
+                $this->via->watchEnd($watched);
             }
         });
         $this->timerIds[] = $timerId;
@@ -86,6 +90,7 @@ class ContextLifecycle {
         $cid = Coroutine::create(function () use ($task, $context, $fromErrorCallback, $request): void {
             $request?->bind();
             ++$this->via->runningTasks;
+            $watched = $this->via->watchBegin('a spawn() task of ' . $context->getRoute());
 
             try {
                 $task($context);
@@ -96,6 +101,7 @@ class ContextLifecycle {
                 }
             } finally {
                 --$this->via->runningTasks;
+                $this->via->watchEnd($watched);
             }
         });
 
