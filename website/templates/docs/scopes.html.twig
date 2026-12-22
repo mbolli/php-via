@@ -126,10 +126,12 @@ $c->broadcast();                                           // this context's pri
         A broadcast from an action or a timer is rendered once on the worker's next flush, however often it was
         called, and it reaches the other workers and, with a broker, the other servers.
         <code>$app-&gt;flushBroadcasts()</code> renders it at once. <code>Config::withBroadcastThrottle()</code>
-        renders a busy scope at most once per interval, and the last state always arrives:
+        renders a busy scope at most once per interval, and the last state always arrives. It suits a room whose
+        page lists its members too: without it, every visitor who joins renders the page for everyone in the room.
     </p>
     {% code 'php' %}{% verbatim %}
 $config->withBroadcastThrottle('import:*', 250); // each import renders at most 4 times a second
+$config->withBroadcastThrottle('room:*', 200);   // each room at most 5 times a second
 {% endverbatim %}{% endcode %}
     <p>See <a href="/docs/broadcasting">Broadcasting</a> for the timing and for presence.</p>
 

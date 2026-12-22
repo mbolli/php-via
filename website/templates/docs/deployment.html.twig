@@ -145,9 +145,9 @@ example.com {
     </p>
     <p>
         Each SSE stream holds its own Brotli encoder, which grows with the traffic it carries and never
-        shrinks. At the default level 4 a busy stream settles at about 9&nbsp;MB, so 2&nbsp;000 busy
+        shrinks. At the default level 2 a busy stream settles at about 9&nbsp;MB, so 2&nbsp;000 busy
         connections need about 17&nbsp;GB; an idle stream stays near 7&nbsp;KB. Level 1 uses about
-        570&nbsp;KB per busy stream and a third of the CPU, for about 37% more bytes on the wire:
+        570&nbsp;KB per busy stream and half the CPU, for about 42% more bytes on the wire:
         <code>withBrotli(dynamicLevel: 1)</code>. Measurements are in <code>PERFORMANCE.md</code>.
     </p>
     {% code 'bash' %}{% verbatim %}
@@ -194,7 +194,7 @@ $config = (new Config())
 
     <p>Compression levels:</p>
     <ul>
-        <li><strong>Pages and SSE</strong>: level 4 (fast; runs in the hot path)</li>
+        <li><strong>Pages and SSE</strong>: level 2 (runs in the worker, on every frame)</li>
         <li><strong>Static assets</strong>: level 11 (max ratio; never compressed in a worker's event loop, see <a href="#static-compression">Static compression</a>)</li>
     </ul>
 

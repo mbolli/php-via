@@ -1194,7 +1194,7 @@ $app = new Via($config);
         <code>reverse_proxy h2c://localhost:3000</code>. Never on a port exposed to untrusted traffic.
     </p>
 
-    <h4 id="config-with-brotli"><code>withBrotli(bool $enabled = true, int $dynamicLevel = 4, ?int $staticLevel = null): Config</code></h4>
+    <h4 id="config-with-brotli"><code>withBrotli(bool $enabled = true, int $dynamicLevel = 2, ?int $staticLevel = null): Config</code></h4>
     <p>
         <code>$enabled</code> turns on Brotli for pages and the SSE stream at <code>$dynamicLevel</code>. That
         needs <code>ext-brotli</code> and <code>withCertificate()</code> or <code>withH2c()</code>, and

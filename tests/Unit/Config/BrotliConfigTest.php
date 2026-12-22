@@ -17,7 +17,7 @@ describe('Config Brotli', function (): void {
         $config = (new Config())->withBrotli();
 
         expect($config->freeze()->brotli)->toBeTrue()
-            ->and($config->freeze()->brotliDynamicLevel)->toBe(4)
+            ->and($config->freeze()->brotliDynamicLevel)->toBe(2)
             ->and($config->freeze()->brotliStaticLevel)->toBe(11)
         ;
     });

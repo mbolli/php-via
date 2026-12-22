@@ -130,8 +130,8 @@ final class Config {
      */
     private bool $brotli = false;
 
-    /** Brotli level for dynamic responses (pages, SSE). 0 to 11; default 4. */
-    private int $brotliDynamicLevel = 4;
+    /** Brotli level for dynamic responses (pages, SSE). 0 to 11; default 2. */
+    private int $brotliDynamicLevel = 2;
 
     /** Brotli level for static files whenever ext-brotli is loaded, 0 for none; default 11, see withBrotli(). */
     private int $brotliStaticLevel = 11;
@@ -907,16 +907,16 @@ final class Config {
      *
      *   level | per encoder | at 2,000 conns |   ratio | CPU per frame
      *       1 |      574 KB |         1.1 GB |  19.0:1 |      90 us
-     *       2 |     8573 KB |        16.4 GB |  26.9:1 |     190 us
+     *       2 |     8573 KB |        16.4 GB |  26.9:1 |     190 us   <- default
      *       3 |     8567 KB |        16.3 GB |  27.8:1 |     218 us
-     *       4 |     8851 KB |        16.9 GB |  30.3:1 |     277 us   <- default
+     *       4 |     8851 KB |        16.9 GB |  30.3:1 |     277 us
      *       5 |     9677 KB |        18.5 GB |  40.3:1 |     450 us
      *       8 |    13577 KB |        25.9 GB |  49.5:1 |    1094 us
      *      11 |    31474 KB |        60.0 GB |  75.3:1 |   94551 us
      *
-     * So the default costs ~8.9 MB per *busy* long-lived stream. That is fine for hundreds of
+     * So the default costs ~8.6 MB per *busy* long-lived stream. That is fine for hundreds of
      * connections and ruinous for thousands: pick level 1 when connection count matters more
-     * than egress (15x less memory, 3x less CPU, 37% more bytes on the wire), and raise the
+     * than egress (15x less memory, half the CPU, 42% more bytes on the wire), and raise the
      * level only when streams are few or low-volume.
      *
      * Note the cost is driven by traffic, not connections: an idle stream stays near 7 KB. A
@@ -931,7 +931,7 @@ final class Config {
      * @param int      $dynamicLevel level for pages and SSE (0 to 11)
      * @param null|int $staticLevel  level for static files (1 to 11), 0 for none; null: 11, or 0 if $enabled is false
      */
-    public function withBrotli(bool $enabled = true, int $dynamicLevel = 4, ?int $staticLevel = null): self {
+    public function withBrotli(bool $enabled = true, int $dynamicLevel = 2, ?int $staticLevel = null): self {
         $this->assertMutable(__FUNCTION__);
         $this->brotli = $enabled;
         $this->brotliDynamicLevel = max(0, min(11, $dynamicLevel));

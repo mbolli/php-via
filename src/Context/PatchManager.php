@@ -25,6 +25,8 @@ use starfederation\datastar\enums\ElementPatchMode;
  * - Signal nesting/flattening
  *
  * @phpstan-type QueuedPatch array{type: string, content: mixed, selector?: string, mode?: PatchMode|ElementPatchMode, viewTransition?: string|true, confirm?: callable(): void}
+ *
+ * A queue entry of type 'frame' holds the patches of one sync as its content; getPatch() takes it apart.
  */
 class PatchManager {
     private const int CHANNEL_CAPACITY = 50;
@@ -38,6 +40,12 @@ class PatchManager {
     /** @var null|Channel|list<QueuedPatch> */
     private array|Channel|null $patchChannel = null;
     private bool $useArray = false;
+
+    /** @var null|array{cid: int, patches: list<QueuedPatch>} the frame asOneFrame() collects, and the coroutine it runs in */
+    private ?array $collecting = null;
+
+    /** @var list<QueuedPatch> the patches of the frame getPatch() took apart that are still to be read */
+    private array $frameRest = [];
 
     /** Via::serveInProcess() runs the app: the array queue behaves as a Channel whose consumer parks in a Fiber. */
     private bool $inProcess = false;
@@ -112,43 +120,17 @@ class PatchManager {
             }
         }
 
-        if ($this->useArray) {
-            if ($this->closed) {
-                $this->app->log('debug', "Patch rejected (channel closed) for context {$this->contextId}");
+        if ($this->collecting !== null) {
+            if ($this->collecting['cid'] === Coroutine::getCid() && !self::isOneShot($patch)) {
+                $this->collecting['patches'][] = $patch;
 
                 return;
             }
-
-            // Array-based queue for tests
-            if (\count($this->patchChannel) >= self::CHANNEL_CAPACITY) {
-                $this->patchChannel = $this->evictOne($this->patchChannel);
-            }
-            $this->patchChannel[] = $patch;
-            if ($this->parked !== null) {
-                $this->resumeParked();
-            }
-        } else {
-            // OpenSwoole Channel for production
-            $channel = $this->getPatchChannel();
-
-            if ($channel->isFull()) {
-                // A Channel is FIFO with no random access, so choosing a victim other
-                // than the head means draining and refilling. Bounded at CHANNEL_CAPACITY
-                // and only on overflow.
-                $queued = $this->drainChannel($channel);
-                $this->refillChannel($channel, $this->evictOne($queued));
-            }
-
-            if (!$channel->push($patch)) {
-                // push() returns false on a closed channel, and isFull() still reports
-                // true there while data remains, so without this check the patch was
-                // dropped with no signal to the caller at all.
-                $this->app->log(
-                    'debug',
-                    "Patch rejected (channel closed) for context {$this->contextId}"
-                );
-            }
+            // What was collected before this patch reaches the client before it.
+            $this->queueCollected();
         }
+
+        $this->push($patch);
     }
 
     /**
@@ -173,6 +155,9 @@ class PatchManager {
      */
     public function getPatch(): ?array {
         $this->channelClosed = false;
+        if ($this->frameRest !== []) {
+            return $this->nextOfFrame();
+        }
 
         if ($this->useArray) {
             $fiber = $this->inProcess && $this->patchChannel === [] && !$this->closed ? \Fiber::getCurrent() : null;
@@ -201,7 +186,25 @@ class PatchManager {
             return null;
         }
 
-        return $result === self::WAKE ? null : $result;
+        if ($result === self::WAKE) {
+            return null;
+        }
+        if ($result['type'] === 'frame') {
+            $this->frameRest = $result['content'];
+
+            return $this->nextOfFrame();
+        }
+
+        return $result;
+    }
+
+    /**
+     * The next patch of the frame getPatch() took the last one from, null once the frame is complete.
+     *
+     * @return null|QueuedPatch
+     */
+    public function nextOfFrame(): ?array {
+        return array_shift($this->frameRest);
     }
 
     /**
@@ -227,12 +230,15 @@ class PatchManager {
     }
 
     /**
-     * Put a patch that getPatch() returned but the SSE loop could not send back at the head of the queue.
+     * Put a patch that getPatch() returned but the SSE loop could not send back at the head of the queue, with the
+     * rest of its frame.
      *
      * @param QueuedPatch $patch
      */
     public function returnPatch(array $patch): void {
         $channel = $this->patchChannel;
+        $patch = self::frame([$patch, ...$this->frameRest]);
+        $this->frameRest = [];
         $queued = [$patch, ...($channel instanceof Channel ? $this->drainChannel($channel) : $channel ?? [])];
         if (\count($queued) > self::CHANNEL_CAPACITY) {
             $queued = $this->evictOne($queued);
@@ -264,89 +270,8 @@ class PatchManager {
      * @param bool $viewTransition false leaves out the view transition view() asked for, as on the render a stream sends when it connects
      */
     public function sync(bool $viewTransition = true): void {
-        $context = $this->context();
-        $page = $this->componentManager->getParentPageContext() ?? $context;
-        if ($this->isHeldForSeed($page)) {
-            return;
-        }
-
-        // Skip sync if view is not defined (e.g., during broadcast before client connects)
-        if (!$context->hasView()) {
-            // Still sync signals even without a view
-            $this->app->log('debug', "Context {$this->contextId} has no view, syncing signals only");
-            $this->syncSignalsOf($context);
-
-            return;
-        }
-
-        $isPage = !$this->componentManager->isComponent();
-        // Only a page with components has to know which of them its view rendered.
-        if ($isPage && $this->componentManager->getComponents() !== []) {
-            [$viewHtml, $renderedWithPage] = $this->componentManager->renderCollecting(static fn (): string => $context->renderView(isUpdate: true));
-        } else {
-            $viewHtml = $context->renderView(isUpdate: true);
-            $renderedWithPage = [];
-        }
-
-        // A full document morphs <head> too: re-add the includes and the Dev Bar.
-        $viewHtml = $this->app->decorateUpdate($viewHtml, $context);
-        $pageFrame = null;
-
-        if (!empty(trim($viewHtml))) {
-            if (!$isPage) {
-                $cssId = DomId::component($this->contextId);
-                $patch = [
-                    'type' => 'elements',
-                    'content' => '<div id="' . $cssId . '">' . $viewHtml . '</div>',
-                    'selector' => '#' . $cssId,
-                ];
-            } else {
-                // For pages: Datastar matches by the root element's id in the fragment
-                $patch = [
-                    'type' => 'elements',
-                    'content' => $viewHtml,
-                ];
-                $pageFrame = $viewHtml;
-            }
-            $transition = $viewTransition ? $context->viewTransition() : false;
-            if ($transition !== false) {
-                $patch['viewTransition'] = $transition;
-            }
-            $this->queuePatch($patch);
-        }
-
-        // Sync signals
-        if (!$this->isHeldForSeed($page)) {
-            $this->syncSignalsOf($context);
-        }
-
-        // For page (non-component) contexts, also sync all registered component sub-contexts.
-        // Component patches are automatically forwarded to this page's channel via queuePatch().
-        if ($isPage) {
-            foreach ($this->componentManager->getComponents() as $componentId => $component) {
-                // The page frame already carries this component as just rendered: only its signals are left.
-                if ($pageFrame !== null && isset($renderedWithPage[$componentId]) && str_contains($pageFrame, $renderedWithPage[$componentId])) {
-                    $component->syncSignals();
-
-                    continue;
-                }
-
-                // Skip components with no dirty signals: their view is taken to be a pure
-                // function of those signals. One that reads other state syncs itself
-                // (sync() on its own context) or is reached by a broadcast of its scope.
-                //
-                // A component that declares NO signals must never be skipped: an empty
-                // set makes hasChangedSignals() permanently false, so the component would
-                // be skipped on every sync for the life of the process and the client
-                // would freeze on its first-render value. No signals means we cannot prove
-                // the view is a pure function of signals, so fall back to syncing.
-                $componentSignals = $component->getSignalFactory();
-                if ($componentSignals->hasSignals() && !$componentSignals->hasChangedSignals()) {
-                    continue;
-                }
-                $viewTransition ? $component->sync() : $component->syncWithoutViewTransition();
-            }
-        }
+        $page = $this->componentManager->getParentPageContext()?->getPatchManager() ?? $this;
+        $page->asOneFrame(fn () => $this->queueSync($viewTransition));
     }
 
     /**
@@ -450,6 +375,7 @@ class PatchManager {
      * Recreate the patch channel (needed for SSE reconnections in new coroutines).
      */
     public function recreatePatchChannel(): void {
+        $this->frameRest = [];
         if (!$this->useArray) {
             // Carry pending work across the reconnect. Discarding it destroyed every
             // queued patch on every reconnect (network blip, mobile handoff,
@@ -566,6 +492,178 @@ class PatchManager {
         }
 
         return isset($patch['mode']);
+    }
+
+    /**
+     * Run $sync, a sync of this page or of one of its components, and queue the view and signal patches it makes as
+     * one entry. The stream then compresses and writes them once, not once per patch.
+     *
+     * @param \Closure(): void $sync
+     */
+    private function asOneFrame(\Closure $sync): void {
+        // A sync that runs inside this one adds to its frame; one in another coroutine queues patch by patch.
+        if ($this->useArray || $this->collecting !== null) {
+            $sync();
+
+            return;
+        }
+
+        $this->collecting = ['cid' => Coroutine::getCid(), 'patches' => []];
+
+        try {
+            $sync();
+        } finally {
+            $this->queueCollected();
+            $this->collecting = null;
+        }
+    }
+
+    private function queueCollected(): void {
+        $patches = $this->collecting['patches'] ?? [];
+        if ($patches === [] || $this->collecting === null) {
+            return;
+        }
+
+        $this->collecting['patches'] = [];
+        $this->push(self::frame($patches));
+    }
+
+    /**
+     * @param non-empty-list<QueuedPatch> $patches
+     *
+     * @return QueuedPatch
+     */
+    private static function frame(array $patches): array {
+        return \count($patches) === 1 ? $patches[0] : ['type' => 'frame', 'content' => $patches];
+    }
+
+    /**
+     * @param QueuedPatch $patch
+     */
+    private function push(array $patch): void {
+        if ($this->useArray) {
+            if ($this->closed) {
+                $this->app->log('debug', "Patch rejected (channel closed) for context {$this->contextId}");
+
+                return;
+            }
+
+            // Array-based queue for tests
+            if (\count($this->patchChannel) >= self::CHANNEL_CAPACITY) {
+                $this->patchChannel = $this->evictOne($this->patchChannel);
+            }
+            $this->patchChannel[] = $patch;
+            if ($this->parked !== null) {
+                $this->resumeParked();
+            }
+        } else {
+            // OpenSwoole Channel for production
+            $channel = $this->getPatchChannel();
+
+            if ($channel->isFull()) {
+                // A Channel is FIFO with no random access, so choosing a victim other
+                // than the head means draining and refilling. Bounded at CHANNEL_CAPACITY
+                // and only on overflow.
+                $queued = $this->drainChannel($channel);
+                $this->refillChannel($channel, $this->evictOne($queued));
+            }
+
+            if (!$channel->push($patch)) {
+                // push() returns false on a closed channel, and isFull() still reports
+                // true there while data remains, so without this check the patch was
+                // dropped with no signal to the caller at all.
+                $this->app->log(
+                    'debug',
+                    "Patch rejected (channel closed) for context {$this->contextId}"
+                );
+            }
+        }
+    }
+
+    private function queueSync(bool $viewTransition): void {
+        $context = $this->context();
+        $page = $this->componentManager->getParentPageContext() ?? $context;
+        if ($this->isHeldForSeed($page)) {
+            return;
+        }
+
+        // Skip sync if view is not defined (e.g., during broadcast before client connects)
+        if (!$context->hasView()) {
+            // Still sync signals even without a view
+            $this->app->log('debug', "Context {$this->contextId} has no view, syncing signals only");
+            $this->syncSignalsOf($context);
+
+            return;
+        }
+
+        $isPage = !$this->componentManager->isComponent();
+        // Only a page with components has to know which of them its view rendered.
+        if ($isPage && $this->componentManager->getComponents() !== []) {
+            [$viewHtml, $renderedWithPage] = $this->componentManager->renderCollecting(static fn (): string => $context->renderView(isUpdate: true));
+        } else {
+            $viewHtml = $context->renderView(isUpdate: true);
+            $renderedWithPage = [];
+        }
+
+        // A full document morphs <head> too: re-add the includes and the Dev Bar.
+        $viewHtml = $this->app->decorateUpdate($viewHtml, $context);
+        $pageFrame = null;
+
+        if (!empty(trim($viewHtml))) {
+            if (!$isPage) {
+                $cssId = DomId::component($this->contextId);
+                $patch = [
+                    'type' => 'elements',
+                    'content' => '<div id="' . $cssId . '">' . $viewHtml . '</div>',
+                    'selector' => '#' . $cssId,
+                ];
+            } else {
+                // For pages: Datastar matches by the root element's id in the fragment
+                $patch = [
+                    'type' => 'elements',
+                    'content' => $viewHtml,
+                ];
+                $pageFrame = $viewHtml;
+            }
+            $transition = $viewTransition ? $context->viewTransition() : false;
+            if ($transition !== false) {
+                $patch['viewTransition'] = $transition;
+            }
+            $this->queuePatch($patch);
+        }
+
+        // Sync signals
+        if (!$this->isHeldForSeed($page)) {
+            $this->syncSignalsOf($context);
+        }
+
+        // For page (non-component) contexts, also sync all registered component sub-contexts.
+        // Component patches are automatically forwarded to this page's channel via queuePatch().
+        if ($isPage) {
+            foreach ($this->componentManager->getComponents() as $componentId => $component) {
+                // The page frame already carries this component as just rendered: only its signals are left.
+                if ($pageFrame !== null && isset($renderedWithPage[$componentId]) && str_contains($pageFrame, $renderedWithPage[$componentId])) {
+                    $component->syncSignals();
+
+                    continue;
+                }
+
+                // Skip components with no dirty signals: their view is taken to be a pure
+                // function of those signals. One that reads other state syncs itself
+                // (sync() on its own context) or is reached by a broadcast of its scope.
+                //
+                // A component that declares NO signals must never be skipped: an empty
+                // set makes hasChangedSignals() permanently false, so the component would
+                // be skipped on every sync for the life of the process and the client
+                // would freeze on its first-render value. No signals means we cannot prove
+                // the view is a pure function of signals, so fall back to syncing.
+                $componentSignals = $component->getSignalFactory();
+                if ($componentSignals->hasSignals() && !$componentSignals->hasChangedSignals()) {
+                    continue;
+                }
+                $viewTransition ? $component->sync() : $component->syncWithoutViewTransition();
+            }
+        }
     }
 
     private function syncSignalsOf(Context $context): void {
@@ -729,7 +827,9 @@ class PatchManager {
     private function evictOne(array $patches): array {
         foreach (['elements', 'signals'] as $preferredType) {
             foreach ($patches as $i => $patch) {
-                if ($patch['type'] === $preferredType && !self::isOneShot($patch)) {
+                // A frame holds only patches that a later sync sends again, so it goes as a whole.
+                $type = $patch['type'] === 'frame' ? 'elements' : $patch['type'];
+                if ($type === $preferredType && !self::isOneShot($patch)) {
                     unset($patches[$i]);
                     $this->app->log(
                         'debug',

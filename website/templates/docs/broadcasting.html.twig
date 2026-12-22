@@ -78,6 +78,12 @@ $c->action(function (Context $c) use ($shared): void {
         Broadcasts received from other workers and nodes go through the same flush.
     </p>
     <p>
+        A flush that takes long pauses for a millisecond after every 8&nbsp;ms of rendering, so page views, actions
+        and streams wait for one such slice, not for the whole flush. An action that runs in a pause can change
+        state that the tabs still to come render; its broadcast then renders every tab again. One view that computes for
+        longer than 8&nbsp;ms is not interrupted. <code>$app-&gt;flushBroadcasts()</code> renders without pauses.
+    </p>
+    <p>
         Flushes of different scopes run side by side, so a view that waits on a slow database query delays only
         its own scope. A scope broadcast while its fan-out is still running is rendered by the first flush after
         that fan-out ends. When a later broadcast finds a fan-out that has been running for over a second, the
@@ -92,8 +98,8 @@ $config = (new Config())
         Each worker counts its flushes in <code>$app-&gt;getStats()-&gt;getBroadcastStats()</code>, also shown
         under <code>broadcast_stats</code> in the dev-mode <code>/_stats</code> endpoint: broadcasts scheduled
         and coalesced, flushes, the last, longest and total flush time, and <code>flush_overruns</code>, the
-        flushes that took longer than the tick. Flush times are wall time, including time the views spend
-        waiting on I/O while the worker does other work. When the views do not wait on I/O, flushes longer
+        flushes that took longer than the tick. Flush times are wall time, including the pauses and the
+        time views wait on I/O while the worker does other work. When the views do not wait on I/O, flushes longer
         than the tick mean the worker spends more than two thirds of its time in them under sustained load,
         so climbing overruns are the signal to raise the tick or make the views cheaper.
     </p>
