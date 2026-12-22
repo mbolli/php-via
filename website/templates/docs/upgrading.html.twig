@@ -26,9 +26,14 @@
             mounts, and the method never runs. Search your code for <code>OnDisconnect</code> before you upgrade and
             use <code>#[OnCleanup]</code>.
         </li>
+        <li>
+            A <code>TestApp</code> test that expects the loaded page in the <code>patches()</code> of the first connect
+            reads <code>html()</code> instead: a connect no longer resends the page the tab just loaded.
+        </li>
     </ul>
     {% code 'bash' %}{% verbatim %}
 git grep -nE 'OnDisconnect|withBroadcastCoalescing'
+composer require mbolli/php-via:^0.15
     {% endverbatim %}{% endcode %}
 
     <h2 id="to-0-14">From 0.13 to 0.14</h2>

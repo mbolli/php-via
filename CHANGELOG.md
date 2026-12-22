@@ -4,6 +4,8 @@ All notable changes to php-via will be documented in this file.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
 ### Breaking changes
 
 0.15 removes what 0.14 announced. Coming from 0.13, go to 0.14 first, where most old names throw an exception that
