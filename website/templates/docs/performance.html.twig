@@ -6,13 +6,13 @@
     <p>
         A php-via server keeps a context in memory for every open tab and holds one SSE stream per tab.
         Its capacity depends on what each page view, open tab, action and broadcast costs, and those
-        costs are listed below, measured with 0.14.0 on the code of this website. The full tables are in
+        costs are listed below, measured with 0.15.0 on the code of this website. The full tables are in
         <a href="https://github.com/mbolli/php-via/blob/master/bench/capacity/RESULTS.md" target="_blank" rel="noopener">bench/capacity/RESULTS.md</a>.
     </p>
     <p class="note">
         Measured on two physical cores of an Intel i5-13500 held at full clock, with one worker, PHP 8.5,
-        OpenSwoole 26.2, opcache on and Brotli level 4, except the level 2 rows, which are from December 2026. Page views ran with the growth-based cycle collector
-        this website uses (<a href="#cycle-collector">below</a>). A virtual server's core is usually slower: scale
+        OpenSwoole 26.2, opcache on and Brotli level 2, the default, unless a row names another level. The
+        server ran with the growth-based cycle collector this website uses (<a href="#cycle-collector">below</a>). A virtual server's core is usually slower: scale
         the CPU figures as described in <a href="#measure">measuring your own app</a>. Memory figures carry over.
     </p>
 
@@ -20,14 +20,14 @@
     <table>
         <thead><tr><th>Unit</th><th>CPU</th><th>Memory</th></tr></thead>
         <tbody>
-            <tr><td>Page view (35 to 173&nbsp;KB of HTML)</td><td>1.5 to 5.8&nbsp;ms</td><td>20 to 55&nbsp;KB until the stream connects or 30&nbsp;s pass</td></tr>
-            <tr><td>Opening a tab (page view plus stream)</td><td>3.0 to 6.1&nbsp;ms</td><td>see the next row</td></tr>
-            <tr><td>Open tab, Brotli level 2 (default)</td><td>none while idle</td><td>320 to 420&nbsp;KB</td></tr>
-            <tr><td>Open tab, Brotli level 1</td><td>none while idle</td><td>75 to 145&nbsp;KB</td></tr>
-            <tr><td>Open tab, no Brotli</td><td>none while idle</td><td>50 to 95&nbsp;KB</td></tr>
-            <tr><td>Private action with a <code>sync()</code></td><td>0.11 to 0.14&nbsp;ms</td><td></td></tr>
+            <tr><td>Page view (34 to 175&nbsp;KB of HTML)</td><td>0.5 to 1.2&nbsp;ms</td><td>14 to 56&nbsp;KB until the stream connects or 30&nbsp;s pass</td></tr>
+            <tr><td>Opening a tab (page view plus stream)</td><td>about 1.5&nbsp;ms</td><td>see the next row</td></tr>
+            <tr><td>Open tab, Brotli level 2 (default)</td><td>none while idle</td><td>325 to 425&nbsp;KB</td></tr>
+            <tr><td>Open tab, Brotli level 1</td><td>none while idle</td><td>75 to 160&nbsp;KB</td></tr>
+            <tr><td>Open tab, no Brotli</td><td>none while idle</td><td>45 to 95&nbsp;KB</td></tr>
+            <tr><td>Private action with a <code>sync()</code></td><td>0.10 to 0.12&nbsp;ms</td><td></td></tr>
             <tr><td>Action passed to the worker that holds its tab</td><td>about twice that of one that reaches it</td><td></td></tr>
-            <tr><td>Broadcast, per receiving tab</td><td>about 0.05&nbsp;ms</td><td></td></tr>
+            <tr><td>Broadcast, per receiving tab</td><td>about 0.03&nbsp;ms</td><td></td></tr>
             <tr><td>Keep-alive comment every 15&nbsp;s</td><td>under 1% of a core for 1,000 tabs</td><td></td></tr>
         </tbody>
     </table>
@@ -40,17 +40,17 @@
 
     <h2 id="tab-memory">Memory per open tab and the Brotli level</h2>
     <p>
-        A tab's context and stream take around 50 to 95&nbsp;KB. With Brotli on, the stream's encoder
+        A tab's context and stream take around 45 to 95&nbsp;KB. With Brotli on, the stream's encoder
         adds a window of what it has compressed, which lets a patch that repeats earlier markup shrink to
         a few bytes. That window is what an open tab mostly costs:
     </p>
     <table>
         <thead><tr><th>Home page, 500 tabs, 20 broadcasts per second</th><th>Memory per tab</th><th>Bytes per tab per second</th></tr></thead>
         <tbody>
-            <tr><td>Brotli level 4</td><td>671&nbsp;KB</td><td>0.69&nbsp;KB</td></tr>
-            <tr><td>Brotli level 2 (default)</td><td>413&nbsp;KB</td><td>0.72&nbsp;KB</td></tr>
-            <tr><td>Brotli level 1</td><td>145&nbsp;KB</td><td>10.84&nbsp;KB</td></tr>
-            <tr><td>No Brotli</td><td>93&nbsp;KB</td><td>25.32&nbsp;KB</td></tr>
+            <tr><td>Brotli level 4</td><td>686&nbsp;KB</td><td>0.57&nbsp;KB</td></tr>
+            <tr><td>Brotli level 2 (default)</td><td>423&nbsp;KB</td><td>0.72&nbsp;KB</td></tr>
+            <tr><td>Brotli level 1</td><td>162&nbsp;KB</td><td>8.92&nbsp;KB</td></tr>
+            <tr><td>No Brotli</td><td>96&nbsp;KB</td><td>24.30&nbsp;KB</td></tr>
         </tbody>
     </table>
     <p>
@@ -63,7 +63,7 @@
     <p>
         A crawler, a link preview or a prefetch loads the page but never connects its stream. php-via keeps
         that context until the connect timeout (<code>withContextTimeouts(connectMs: ...)</code>, 30&nbsp;s by
-        default), so a crawler fetching 50 pages per second holds 30 to 80&nbsp;MB.
+        default), so a crawler fetching 50 pages per second holds 20 to 85&nbsp;MB.
         Broadcasts leave such a page out, so it costs memory but no rendering.
     </p>
     <p>
@@ -153,7 +153,7 @@
             Put presence indicators in their own scope too. A broadcast to <code>Scope::GLOBAL</code> on
             every connect and disconnect re-renders every open page: with 1,000 readers open, each visitor
             arriving and leaving cost 506&nbsp;ms of CPU. With the indicator in its own scope and static pages
-            rendered once, it costs 7&nbsp;ms.
+            rendered once, it costs about 3&nbsp;ms.
         </li>
         <li>
             Render a static page once. A view that returns an empty string on updates sends nothing on the
@@ -168,8 +168,8 @@ $app->page('/docs/install', function (Context $c): void {
 
     <h2 id="workers">More workers</h2>
     <p>
-        With <code>withWorkerNum(2)</code> on two cores, page views per second rose from 680 to 1,308 for
-        <code>/docs/signals</code> and from 177 to 348 for <code>/docs/api</code>, over HTTP/1.1. Scoped signals, session data
+        With <code>withWorkerNum(2)</code> on two cores, page views per second rose from 2,044 to 3,529 for
+        <code>/docs/signals</code> and from 838 to 1,539 for <code>/docs/api</code>, over HTTP/1.1. Scoped signals, session data
         and the client list are shared between workers, and the shared context directory has to be sized for your
         traffic: <a href="/docs/deployment#same-machine">Deployment</a> gives the rule.
     </p>
@@ -192,9 +192,9 @@ $app->page('/docs/install', function (Context $c): void {
         <tbody>
             <tr><td>Open docs tabs, Brotli level 2</td><td>about 3,800</td></tr>
             <tr><td>Open docs tabs, Brotli level 1</td><td>about 16,000</td></tr>
-            <tr><td>Crawler traffic</td><td>50 pages per second hold 30 to 80&nbsp;MB</td></tr>
-            <tr><td>Visitors arriving and leaving with 1,000 readers open</td><td>about 150 per second per core</td></tr>
-            <tr><td>Clicks on a shared widget with 2,000 viewers</td><td>about 10 per second per core</td></tr>
+            <tr><td>Crawler traffic</td><td>50 pages per second hold 20 to 85&nbsp;MB</td></tr>
+            <tr><td>Visitors arriving and leaving with 1,000 readers open</td><td>about 300 per second per core</td></tr>
+            <tr><td>Clicks on a shared widget with 2,000 viewers</td><td>about 18 per second per core</td></tr>
         </tbody>
     </table>
     <p>The CPU rows assume a core as fast as the reference machine's; scale them as described below.</p>

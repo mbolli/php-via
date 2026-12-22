@@ -147,8 +147,9 @@ example.com {
         Each SSE stream holds its own Brotli encoder, which grows with the traffic it carries and never
         shrinks. At the default level 2 a busy stream settles at about 9&nbsp;MB, so 2&nbsp;000 busy
         connections need about 17&nbsp;GB; an idle stream stays near 7&nbsp;KB. Level 1 uses about
-        570&nbsp;KB per busy stream and half the CPU, for about 42% more bytes on the wire:
-        <code>withBrotli(dynamicLevel: 1)</code>. Measurements are in <code>PERFORMANCE.md</code>.
+        570&nbsp;KB per busy stream, for more bytes on the wire: about 42% more for large frames such as a
+        live game board, and about 12 times as many for small updates that repeat earlier markup.
+        Set it with <code>withBrotli(dynamicLevel: 1)</code>. Measurements are in <code>PERFORMANCE.md</code>.
     </p>
     {% code 'bash' %}{% verbatim %}
 pecl install brotli

@@ -1,5 +1,60 @@
 # Capacity results
 
+## 0.15.0 against 0.14.5, measured 2026-12-22
+
+Same machine, cores, held clock and website as the 0.14.0 section below, with PHP 8.5.12, both tags
+(eefab8d and e771496) with their own website. Three rounds, the order of the versions swapped each
+round; every figure is the median. Page views, opened tabs, memory and shared clicks varied by under
+11% between rounds, latencies by up to 21%, a visitor's cost by up to 25%. Reference: `brotli 7 ms, php 63 ms`. The default Brotli
+level is 4 in 0.14.5 and 2 in 0.15.0.
+
+| | 0.14.5 | 0.15.0 |
+|---|---|---|
+| Page view `/docs/signals` | 0.66 ms, 1,555 req/s | 0.50 ms, 2,044 req/s |
+| Page view `/` | 1.36 ms, 743 req/s | 1.10 ms, 922 req/s |
+| Page view `/docs/api` | 1.76 ms, 574 req/s | 1.21 ms, 838 req/s |
+| CPU to open a `/docs/api` tab (1,000) | 2.10 ms | 1.46 ms |
+| CPU to open a `/` tab (500) | 1.96 ms | 1.44 ms |
+| Memory per `/docs/api` tab | 582 KB | 326 KB |
+| Memory per `/` tab | 665 KB | 423 KB |
+| Visitor on `/docs/faq`, 1,000 tabs open | 4.2 ms | 3.2 ms |
+| Private action, 100/s and 300/s | 0.12 and 0.11 ms | 0.12 and 0.10 ms |
+| Shared clicks, 500 tabs, 5/s | 12%, visible 18 / 20 ms | 7%, visible 13 / 13 ms |
+| Shared clicks, 500 tabs, 20/s | 45%, visible 17 / 19 ms | 26%, visible 13 / 14 ms |
+| Shared clicks, 2,000 tabs, 5/s | 49%, visible 69 / 72 ms | 27%, visible 69 / 85 ms |
+
+"Visible" is p50 / p99 of the time until every observed tab shows the click. With 2,000 tabs the p99
+rose from 72 to 85 ms, and measured 75 to 82 ms in the later runs at 10 clicks/s. The likely cause is that
+a flush now pauses after every 8 ms of rendering and lets other requests run; it was not isolated.
+
+0.15.0 alone, 2,000 tabs, two rounds: 2 clicks/s cost 11% of a core, 10 clicks/s 53%.
+
+A page view without a stream holds 14 KB (`/docs/api`), 29 KB (`/docs/signals`) or 56 KB (`/`) until
+its connect timeout.
+
+### Brotli level, 0.15.0
+
+Three rounds; the level 2 bytes are from two rounds of the same scenario.
+
+| | Level 4 | Level 2 | Level 1 | No Brotli |
+|---|---|---|---|---|
+| Memory per `/docs/api` tab (1,000 open) | 587 KB | 326 KB | 75 KB | 44 KB |
+| Memory per `/` tab (500 open) | 686 KB | 423 KB | 162 KB | 96 KB |
+| CPU to open a `/docs/api` tab | 2.09 ms | 1.46 ms | 0.94 ms | 0.46 ms |
+| CPU to open a `/` tab | 1.84 ms | 1.44 ms | 1.18 ms | 0.90 ms |
+| CPU, 500 tabs, 20 clicks/s | 32% | 26% | 26% | 18% |
+| Bytes per tab per second, 20 clicks/s | 0.57 KB | 0.72 KB | 8.92 KB | 24.30 KB |
+
+### Two workers, 0.15.0
+
+Two rounds with two workers; the one-worker column is from the table above.
+
+| | One worker | Two workers |
+|---|---|---|
+| `/docs/signals` | 2,044 req/s | 3,529 req/s |
+| `/` | 922 req/s | 1,640 req/s |
+| `/docs/api` | 838 req/s | 1,539 req/s |
+
 ## 0.14.0, measured 2026-10-02 and 2026-10-04
 
 Measured with `capacity.php` against the website (`website/app.php`, production mode, Brotli on).

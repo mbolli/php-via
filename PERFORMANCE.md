@@ -1,17 +1,17 @@
 # php-via Performance Profile
 
-## Current figures (0.14.0)
+## Current figures (0.15.0)
 
 The figures to plan with are on the website's [Performance](https://via.zweiundeins.gmbh/docs/performance)
-page, measured on 0.14.0 with the harness in `bench/capacity` (`bench/capacity/RESULTS.md`), and in
+page, measured on 0.15.0 with the harness in `bench/capacity` (`bench/capacity/RESULTS.md`), and in
 `bench/contention/RESULTS.md`. In short, for one worker on a core held at full clock:
 
-- A page view of 21 to 86 KB of HTML costs 1.3 to 4.2 ms of CPU, and its context 14 to 37 KB until
+- A page view of 34 to 175 KB of HTML costs 0.5 to 1.2 ms of CPU, and its context 14 to 56 KB until
   the stream connects or the connect timeout (30 s) passes.
-- An open tab costs 320 to 420 KB with Brotli level 2, the default since 0.15, 570 to 670 KB at level 4,
-  65 to 145 KB at level 1 and 40 to 95 KB without Brotli, mostly the stream encoder's window. A busy
+- An open tab costs 325 to 425 KB with Brotli level 2, the default since 0.15, 590 to 690 KB at level 4,
+  75 to 160 KB at level 1 and 45 to 95 KB without Brotli, mostly the stream encoder's window. A busy
   stream's encoder grows to about 9 MB at levels 2 to 4 (see the Brotli section below).
-- A private action with a `sync()` costs 0.16 to 0.20 ms, a broadcast about 0.05 ms per receiving
+- A private action with a `sync()` costs 0.10 to 0.12 ms, a broadcast about 0.03 ms per receiving
   tab. A view renders once per broadcast for all tabs only with `view(..., shareRender: true)`.
 - A storm of 200 actions on 1,000 connected tabs converges in 34 ms (base before coalescing: 1.46 s).
 - A static file comes from worker memory, a 91 KB stylesheet at 0.054 ms of CPU with Brotli level 11,
@@ -358,7 +358,8 @@ run held connections against a low-volume counter, so the ring buffers never gre
 `(level, mode, dict)` and hardcodes `BROTLI_DEFAULT_WINDOW` (22 = 4 MB). Neither lowering it to
 save memory nor raising it for the compression gains Anders Murphy reports is possible without an
 upstream extension change. The lever php-via has is the quality level, and it has a cliff: level 1
-costs 15× less memory and half the CPU of the default, level 2, for 42% more bytes on the wire. Small
+costs 15× less memory and half the CPU of the default, level 2, for 42% more bytes on the wire. On small
+updates that repeat earlier markup, such as the home page's counter, level 1 sends 12 times as many. Small
 frames favour level 2 over 4 more than these 127 KB ones do: level 4 spends half its time on them building
 Huffman tables.
 
