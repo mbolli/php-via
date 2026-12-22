@@ -6,6 +6,7 @@ namespace Mbolli\PhpVia\Http;
 
 use Mbolli\PhpVia\Support\Logger;
 use Mbolli\PhpVia\Via;
+use OpenSwoole\Coroutine;
 use OpenSwoole\Coroutine\Channel;
 use OpenSwoole\Http\Request;
 use OpenSwoole\Http\Response;
@@ -26,7 +27,7 @@ use OpenSwoole\Process;
  * - to the home: req, ack (a chunk is written), gone (the receiver gave up or its client left), requeue (cookies of
  *   a response the receiver gave up on), handover (a stream took the tab elsewhere)
  * - to the receiver: nothome, res (a whole response), head, chunk, end, file (sendfile), close; patches, with TAB
- *   signal values, go to the new home of a tab that was handed over
+ *   signal values, go to the new home of a tab that was handed over, whose actions wait for the first of them
  *
  * @internal
  */
@@ -55,6 +56,9 @@ final class Forwarder {
 
     /** @var array<string, RelayResponse> home: the responses of forwarded requests that still run, by sender and id */
     private array $relays = [];
+
+    /** @var array<string, array{Channel, array{int, int}}> new home: tabs whose previous home has not answered the handover yet, with that home */
+    private array $awaitingHandover = [];
 
     private int $pid;
 
@@ -89,6 +93,11 @@ final class Forwarder {
         for ($attempt = 0; $attempt < 3; ++$attempt) {
             $home = $app->getContextDirectory()->home($contextId);
             if ($home === [$this->workerId, $this->pid]) {
+                if ($this->awaitHandover($contextId)) {
+                    // The tab may have moved on meanwhile.
+                    continue;
+                }
+
                 return false;
             }
             if ($home === null || $home === $refused || !$this->isLive($home)) {
@@ -152,7 +161,10 @@ final class Forwarder {
         if ($previous[0] === $this->workerId || !$this->isLive($previous)) {
             return;
         }
-        $this->send($previous[0], ['handover', $contextId]);
+        $this->endHandover($contextId);
+        if ($this->send($previous[0], ['handover', $contextId])) {
+            $this->awaitingHandover[$contextId] = [new Channel(1), $previous];
+        }
     }
 
     /**
@@ -188,14 +200,20 @@ final class Forwarder {
             case 'handover':
                 if (\is_string($message[1] ?? null)) {
                     $handed = $this->via->releaseHandedOver($message[1]);
-                    $this->sendHandedOver($from, $message[1], $handed['patches'], $handed['signals']);
+                    $this->sendHandedOver($from, $message[1], $handed['patches'], $handed['signals'], answer: true);
                 }
 
                 return;
 
             case 'patches':
                 if (\is_string($message[1] ?? null) && \is_array($message[2] ?? null)) {
-                    $this->via->queueHandedOverPatches($message[1], $message[2], self::decodeSignals($message[3] ?? []));
+                    try {
+                        $this->via->queueHandedOverPatches($message[1], $message[2], self::decodeSignals($message[3] ?? []));
+                    } finally {
+                        if (($message[4] ?? false) === true && ($this->awaitingHandover[$message[1]][1][0] ?? null) === $from) {
+                            $this->endHandover($message[1]);
+                        }
+                    }
                 }
 
                 return;
@@ -229,9 +247,10 @@ final class Forwarder {
      *
      * @param list<array{type: string, content: string, selector?: string, mode?: string, viewTransition?: string|true}> $patches
      * @param array<string, mixed>                                                                                       $signals by signal id
+     * @param bool                                                                                                       $answer  whether this answers the handover, which the new home waits for even when it is empty
      */
-    public function sendHandedOver(int $workerId, string $contextId, array $patches, array $signals): void {
-        if ($patches === [] && $signals === []) {
+    public function sendHandedOver(int $workerId, string $contextId, array $patches, array $signals, bool $answer = false): void {
+        if (!$answer && $patches === [] && $signals === []) {
             return;
         }
 
@@ -243,7 +262,7 @@ final class Forwarder {
                 $encoded[$id] = $json;
             }
         }
-        $this->send($workerId, ['patches', $contextId, $patches, $encoded]);
+        $this->send($workerId, ['patches', $contextId, $patches, $encoded, $answer]);
     }
 
     /**
@@ -318,6 +337,43 @@ final class Forwarder {
         }
 
         return $head . 'content-length: ' . \strlen($body) . "\r\n\r\n" . $body;
+    }
+
+    /**
+     * Wait until the previous home of a tab handed over its signal values, which would overwrite what an action
+     * writes before. Ends when that worker stops, or after the forward timeout.
+     *
+     * @return bool whether it waited
+     */
+    private function awaitHandover(string $contextId): bool {
+        if (!isset($this->awaitingHandover[$contextId]) || Coroutine::getCid() <= 0) {
+            return false;
+        }
+
+        [$channel, $previous] = $this->awaitingHandover[$contextId];
+        $deadline = hrtime(true) + $this->timeoutMs * 1_000_000;
+        do {
+            $channel->pop(max(0.001, min(self::POLL_S, ($deadline - hrtime(true)) / 1e9)));
+            if ($channel->errCode === SWOOLE_CHANNEL_CLOSED) {
+                return true;
+            }
+        } while (hrtime(true) < $deadline && $this->isLive($previous));
+
+        $this->via->log('warn', "Worker {$previous[0]} did not hand over the signal values of context {$contextId}");
+        $this->endHandover($contextId);
+
+        return true;
+    }
+
+    /**
+     * Let the actions that wait for a tab's handover run.
+     */
+    private function endHandover(string $contextId): void {
+        $awaited = $this->awaitingHandover[$contextId] ?? null;
+        unset($this->awaitingHandover[$contextId]);
+        if ($awaited !== null) {
+            $awaited[0]->close();
+        }
     }
 
     /**
@@ -480,6 +536,10 @@ final class Forwarder {
             return;
         }
         $contextId = \is_string($contextId) ? $contextId : null;
+
+        if ($kind === 'action' && $contextId !== null) {
+            $this->awaitHandover($contextId);
+        }
 
         // A home never passes a request on: the receiver decides again when this one does not hold the tab.
         if ($kind === 'action' && ($contextId === null || !$this->holdsAsHome($contextId))) {

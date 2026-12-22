@@ -4,6 +4,12 @@ All notable changes to php-via will be documented in this file.
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- **An action right after a tab's stream opens keeps its writes to server-owned signals.** With several workers, the
+  stream can move the tab to another worker, and the values the old one handed over replaced what an action had
+  written there meanwhile. Actions now wait for the handover.
+
 ## [0.15.0] - 2026-12-22
 
 ### Breaking changes
