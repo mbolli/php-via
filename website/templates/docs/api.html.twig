@@ -1627,7 +1627,8 @@ it('counts clicks', function (): void {
     <p>
         The patches the stream sent since the last call. An element patch has <code>html</code>,
         <code>selector</code> and <code>mode</code> (a <code>PatchMode</code>); a signal patch has
-        <code>signals</code> by name.
+        <code>signals</code> by name. As on a server, the first connect sends no HTML while the view renders what
+        the page loaded with: check that with <code>html()</code>.
     </p>
     <h4 id="test-tab-html"><code>html(): string</code></h4>
     <p>The page as a page load renders it now, from server state.</p>

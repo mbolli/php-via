@@ -73,7 +73,7 @@ class Application {
     /** @var array<string, list<string>> The scopes a broadcast reaches each connected client through, by context ID */
     private array $clientScopes = [];
 
-    /** @var null|array<string, array<string, true>> The client scopes by scope, built when countClients() needs it */
+    /** @var null|array<string, array<string, true>> The client scopes by scope, built when countClients() first needs it and then kept up to date */
     private ?array $clientScopeIndex = null;
 
     /** Whether a client's scopes were too many for the shared registry, which is logged once. */
@@ -217,6 +217,7 @@ class Application {
             $this->releaseScopes($this->contexts[$contextId]);
 
             unset($this->contexts[$contextId], $this->clients[$contextId], $this->cleanupTimers[$contextId], $this->contextSessions[$contextId]);
+            $this->setClientScopes($contextId, []);
         }
     }
 
@@ -233,6 +234,7 @@ class Application {
         $this->cancelContextCleanup($contextId);
         $this->forgetRevivable($contextId);
         unset($this->contexts[$contextId], $this->clients[$contextId], $this->contextSessions[$contextId]);
+        $this->setClientScopes($contextId, []);
     }
 
     /**
@@ -277,8 +279,7 @@ class Application {
         $this->clients[$contextId] = $clientInfo + ['context_id' => $contextId];
         $context = $this->contexts[$contextId] ?? null;
         $scopes = $context === null ? [] : $this->reachedScopes($context);
-        $this->clientScopes[$contextId] = $scopes;
-        $this->clientScopeIndex = null;
+        $this->setClientScopes($contextId, $scopes);
 
         // The identicon is not published: it is derived from the ID, so every worker can
         // regenerate it rather than store 1.5 KB of SVG per client.
@@ -300,8 +301,8 @@ class Application {
      */
     public function unregisterClient(string $contextId): void {
         $this->clientRegistry?->unregister($contextId);
-        unset($this->clients[$contextId], $this->clientScopes[$contextId]);
-        $this->clientScopeIndex = null;
+        unset($this->clients[$contextId]);
+        $this->setClientScopes($contextId, []);
     }
 
     /**
@@ -319,8 +320,7 @@ class Application {
         if ($scopes === ($this->clientScopes[$contextId] ?? null)) {
             return;
         }
-        $this->clientScopes[$contextId] = $scopes;
-        $this->clientScopeIndex = null;
+        $this->setClientScopes($contextId, $scopes);
         $this->clientRegistry?->setScopes($contextId, $scopes);
     }
 
@@ -747,6 +747,7 @@ class Application {
         $this->releaseScopes($context);
         if (($this->contexts[$contextId] ?? null) === $context) {
             unset($this->contexts[$contextId], $this->clients[$contextId], $this->cleanupTimers[$contextId], $this->contextSessions[$contextId]);
+            $this->setClientScopes($contextId, []);
         }
     }
 
@@ -1049,11 +1050,33 @@ class Application {
     }
 
     /**
+     * @param list<string> $scopes none for a client that left
+     */
+    private function setClientScopes(string $contextId, array $scopes): void {
+        if ($this->clientScopeIndex !== null) {
+            foreach ($this->clientScopes[$contextId] ?? [] as $scope) {
+                unset($this->clientScopeIndex[$scope][$contextId]);
+                if ($this->clientScopeIndex[$scope] === []) {
+                    unset($this->clientScopeIndex[$scope]);
+                }
+            }
+            foreach ($scopes as $scope) {
+                $this->clientScopeIndex[$scope][$contextId] = true;
+            }
+        }
+
+        if ($scopes === []) {
+            unset($this->clientScopes[$contextId]);
+        } else {
+            $this->clientScopes[$contextId] = $scopes;
+        }
+    }
+
+    /**
      * @return array<string, array<string, true>> scope => the context IDs of this worker's clients in it
      */
     private function localClientScopeIndex(): array {
         if ($this->clientScopeIndex === null) {
-            $this->clientScopes = array_intersect_key($this->clientScopes, $this->clients);
             $this->clientScopeIndex = [];
             foreach ($this->clientScopes as $contextId => $scopes) {
                 foreach ($scopes as $scope) {
@@ -1191,6 +1214,18 @@ class Application {
         }
 
         if ($this->contextDirectory !== null) {
+            // Mostly crawlers: their records must not take the rows of the tabs that do connect.
+            if (!$context->getPatchManager()->wasStreamed() && $this->contextDirectory->isFillingUp()
+                && $this->contextDirectory->home($context->getId()) === $this->workerIdentity()) {
+                try {
+                    $this->contextDirectory->releaseHome($context->getId(), $this->workerIdentity(), withRecord: true);
+                } catch (\RuntimeException $e) {
+                    $this->logger->log('warn', "The record of {$context->getId()} stays until it expires: " . $e->getMessage());
+                }
+
+                return;
+            }
+
             // Shorten the live entry to the revival window: the context is gone, and only a
             // returning tab has any use for it now.
             $this->publishContextRecord($context, (int) ceil($windowMs / 1000));

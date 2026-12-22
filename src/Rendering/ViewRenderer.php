@@ -208,7 +208,7 @@ class ViewRenderer {
         $cid = Coroutine::getCid();
         $depth = \count($this->fanOuts[$cid] ?? []) - 1;
         // Empty updates (a static page) and full documents (per-tab ids) say nothing about sharing.
-        if ($depth < 0 || trim($html) === '' || stripos($html, '<html') !== false) {
+        if ($depth < 0 || trim($html) === '' || HtmlBuilder::isDocument($html)) {
             return;
         }
 
@@ -224,7 +224,7 @@ class ViewRenderer {
      * (via_ctx, the beacon) and so is never shared. Warns once per route in dev mode.
      */
     private function isSharedDocument(string $html, Context $context): bool {
-        if (stripos($html, '<html') === false) {
+        if (!HtmlBuilder::isDocument($html)) {
             return false;
         }
 

@@ -113,7 +113,9 @@ $config->withContextTimeouts(reconnectMs: 60_000); // default; 0 uses the connec
         interval.
     </p>
     <p>
-        Each connect renders the view again, and Datastar morphs it into the page. An attribute the browser
+        Each connect renders the view again, and Datastar morphs it into the page. The stream leaves the HTML
+        out while the tab still shows it: when the tab got only signals since the page loaded and the view
+        renders the same HTML as then. An attribute the browser
         set by itself, such as the <code>open</code> of a dialog opened with <code>showModal()</code>, goes
         with it unless the element lists it in <code>data-preserve-attr</code>; see
         <a href="/docs/views#preserve-attr">Attributes the browser sets</a>.

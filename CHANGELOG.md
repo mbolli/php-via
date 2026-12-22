@@ -14,6 +14,12 @@ All notable changes to php-via will be documented in this file.
 - **Broadcasts skip pages without a stream**, such as one a crawler loaded, or a tab between two streams.
   The connect renders what the page missed. A click with 500 such pages open costs 1.9 ms of CPU instead of
   9.3 ms.
+- **A connect no longer resends the page the tab just loaded.** The stream still renders the view, but leaves
+  the HTML out while the tab shows it already. `TestApp` does the same, so a test that expects the loaded page in
+  the `patches()` of the first connect reads `html()` instead.
+- **`countClients()` is cheap while many tabs connect** (one worker): 5,000 connects that each count their
+  room take 6 ms instead of 1.1 s.
+- **Broadcasts to a wildcard scope** find their tabs faster: 1 ms instead of 61 ms for 5,000 scopes.
 - **The Dev Bar counts shared renders** as `cache.hits` on the span around them, instead of listing one span
   per tab.
 
@@ -21,6 +27,8 @@ All notable changes to php-via will be documented in this file.
 
 - Reading the data of a session that has none no longer leaves an entry in memory for good (one worker).
 - The Dev Bar's trace list keeps updating after 100 traces.
+- Crawlers no longer fill the context directory (several workers). Once more than half its rows are taken, a page
+  that never opened a stream leaves no record, and a tab that connects to it later reloads.
 
 ### Changed
 

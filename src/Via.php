@@ -31,6 +31,7 @@ use Mbolli\PhpVia\Http\StaticBrotli;
 use Mbolli\PhpVia\Rendering\Bootstrap;
 use Mbolli\PhpVia\Rendering\Html;
 use Mbolli\PhpVia\Rendering\HtmlBuilder;
+use Mbolli\PhpVia\Rendering\LoadedPages;
 use Mbolli\PhpVia\Rendering\ViewCache;
 use Mbolli\PhpVia\Rendering\ViewRenderer;
 use Mbolli\PhpVia\State\ActionRegistry;
@@ -299,6 +300,7 @@ class Via {
     private ViewCache $viewCache;
     private ViewRenderer $viewRenderer;
     private HtmlBuilder $htmlBuilder;
+    private ?LoadedPages $loadedPages = null;
     private ScopeRegistry $scopeRegistry;
     private SignalManager $signalManager;
 
@@ -465,6 +467,13 @@ class Via {
      */
     public function getApp(): Application {
         return $this->app;
+    }
+
+    /**
+     * @internal Used by HTTP handlers
+     */
+    public function loadedPages(): LoadedPages {
+        return $this->loadedPages ??= new LoadedPages();
     }
 
     /**
@@ -2142,6 +2151,8 @@ class Via {
             return;
         }
 
+        // Another worker may have sent the tab HTML meanwhile.
+        ($this->contexts[$contextId] ?? null)?->getPatchManager()->forgetShown();
         [$claimed, $previous] = $this->app->claimHome($contextId, true, null, $this->forwarder->isLive(...));
         if ($claimed && $previous !== null) {
             $this->forwarder->handOver($contextId, $previous);
@@ -2369,7 +2380,7 @@ class Via {
             return $html;
         }
 
-        $isDocument = stripos($html, '<html') !== false;
+        $isDocument = HtmlBuilder::isDocument($html);
         if ($isDocument) {
             $html = $this->htmlBuilder->injectIntoDocument($html, $context, initial: false);
         } else {

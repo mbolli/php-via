@@ -6,6 +6,7 @@ namespace Mbolli\PhpVia\Context;
 
 use Mbolli\PhpVia\Context;
 use Mbolli\PhpVia\PatchMode;
+use Mbolli\PhpVia\Rendering\HtmlBuilder;
 use Mbolli\PhpVia\Scope;
 use Mbolli\PhpVia\Signal;
 use Mbolli\PhpVia\Support\DomId;
@@ -43,6 +44,15 @@ class PatchManager {
 
     /** Whether a broadcast skipped this component while its page had no stream; on a page, whether one of its components has it set. */
     private bool $missedBroadcast = false;
+
+    /** Whether HTML or a script was queued for this page since it loaded, so its tab may no longer show the page as loaded. */
+    private bool $touched = false;
+
+    /** Hash of the HTML the last connect left out because the untouched tab shows it. */
+    private ?string $shownHash = null;
+
+    /** Whether a stream of this context ever connected. */
+    private bool $streamed = false;
 
     /** @var null|array{cid: int, patches: list<QueuedPatch>} the frame asOneFrame() collects, and the coroutine it runs in */
     private ?array $collecting = null;
@@ -176,7 +186,7 @@ class PatchManager {
                 return null;
             }
 
-            return array_shift($this->patchChannel);
+            return $this->unpack(array_shift($this->patchChannel));
         }
 
         // Held locally so errCode is read from the channel that was popped, even once recreatePatchChannel() replaced it.
@@ -192,13 +202,8 @@ class PatchManager {
         if ($result === self::WAKE) {
             return null;
         }
-        if ($result['type'] === 'frame') {
-            $this->frameRest = $result['content'];
 
-            return $this->nextOfFrame();
-        }
-
-        return $result;
+        return $this->unpack($result);
     }
 
     /**
@@ -275,6 +280,37 @@ class PatchManager {
     public function sync(bool $viewTransition = true): void {
         $page = $this->componentManager->getParentPageContext()?->getPatchManager() ?? $this;
         $page->asOneFrame(fn () => $this->queueSync($viewTransition));
+    }
+
+    /**
+     * The sync a stream makes when it connects. It leaves out the HTML when the tab already shows it: nothing but
+     * signals was queued since the page loaded, and the HTML is part of $document or the same as on the last connect.
+     *
+     * @internal
+     *
+     * @param null|string $document the page as loaded, on the first connect
+     */
+    public function syncOnConnect(?string $document): void {
+        $this->asOneFrame(function () use ($document): void {
+            $this->context()->syncWithoutViewTransition();
+            $this->leaveOutShown($document);
+        });
+    }
+
+    /**
+     * Send everything on the next connect: this worker does not know what the tab shows.
+     *
+     * @internal
+     */
+    public function forgetShown(): void {
+        $this->touched = true;
+    }
+
+    /**
+     * @internal
+     */
+    public function wasStreamed(): bool {
+        return $this->streamed;
     }
 
     /**
@@ -378,6 +414,7 @@ class PatchManager {
      * Recreate the patch channel (needed for SSE reconnections in new coroutines).
      */
     public function recreatePatchChannel(): void {
+        $this->streamed = true;
         $this->frameRest = [];
         if (!$this->useArray) {
             // Carry pending work across the reconnect. Discarding it destroyed every
@@ -512,6 +549,22 @@ class PatchManager {
     }
 
     /**
+     * The patch itself, or the first one of a frame.
+     *
+     * @param QueuedPatch $patch
+     *
+     * @return null|QueuedPatch
+     */
+    private function unpack(array $patch): ?array {
+        if ($patch['type'] !== 'frame') {
+            return $patch;
+        }
+        $this->frameRest = $patch['content'];
+
+        return $this->nextOfFrame();
+    }
+
+    /**
      * Run $sync, a sync of this page or of one of its components, and queue the view and signal patches it makes as
      * one entry. The stream then compresses and writes them once, not once per patch.
      *
@@ -519,7 +572,7 @@ class PatchManager {
      */
     private function asOneFrame(\Closure $sync): void {
         // A sync that runs inside this one adds to its frame; one in another coroutine queues patch by patch.
-        if ($this->useArray || $this->collecting !== null) {
+        if (($this->useArray && !$this->inProcess) || $this->collecting !== null) {
             $sync();
 
             return;
@@ -532,6 +585,35 @@ class PatchManager {
         } finally {
             $this->queueCollected();
             $this->collecting = null;
+        }
+    }
+
+    private function leaveOutShown(?string $document): void {
+        if ($this->touched || $this->collecting === null) {
+            return;
+        }
+
+        $html = [];
+        $rest = [];
+        foreach ($this->collecting['patches'] as $patch) {
+            if ($patch['type'] === 'elements') {
+                $html[] = (string) $patch['content'];
+            } else {
+                $rest[] = $patch;
+            }
+        }
+        if ($html === []) {
+            return;
+        }
+
+        $hash = hash('xxh128', implode("\0", $html));
+        // All or nothing: a component's patch may only be right after the page's.
+        $shown = $document === null
+            ? $hash === $this->shownHash
+            : array_all($html, static fn (string $part): bool => HtmlBuilder::isShownIn($document, $part));
+        if ($shown) {
+            $this->shownHash = $hash;
+            $this->collecting['patches'] = $rest;
         }
     }
 
@@ -558,6 +640,7 @@ class PatchManager {
      * @param QueuedPatch $patch
      */
     private function push(array $patch): void {
+        $this->touched = $this->touched || $patch['type'] !== 'signals';
         if ($this->useArray) {
             if ($this->closed) {
                 $this->app->log('debug', "Patch rejected (channel closed) for context {$this->contextId}");

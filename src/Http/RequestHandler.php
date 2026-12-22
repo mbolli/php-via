@@ -568,6 +568,7 @@ class RequestHandler {
 
         // A page whose SSE stream never connects (a crawler, a prefetch) is freed after the connect timeout.
         $this->via->armConnectDeadline($contextId);
+        $this->via->loadedPages()->add($contextId, $html);
 
         $this->via->writeSessionCookie($request, $response, rotate: $context->takeSessionRotation(), refresh: true);
         $context->bindPageSession(null);

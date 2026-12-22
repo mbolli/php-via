@@ -54,6 +54,27 @@ describe('Via::countClients()', function (): void {
         ;
     });
 
+    test('stays right from count to count while tabs connect, leave and are destroyed', function (): void {
+        $via = createVia();
+        $tabs = [];
+        for ($i = 0; $i < 6; ++$i) {
+            $tabs[$i] = countClientsPage($via, setup: fn (Context $c) => $c->addScope('room:' . ($i % 2)));
+            countClientsConnect($via, $tabs[$i]);
+            expect($via->countClients('room:*'))->toBe($i + 1);
+        }
+
+        $via->getApp()->unregisterClient($tabs[0]->getId());
+        $via->getApp()->destroyContext($tabs[1]->getId());
+        $via->getApp()->discardContext($tabs[2]);
+        $via->getApp()->unregisterContext($tabs[3]->getId());
+        countClientsConnect($via, $tabs[4]);
+
+        expect($via->countClients('room:0'))->toBe(1)
+            ->and($via->countClients('room:1'))->toBe(1)
+            ->and($via->countClients(Scope::routeScope('/room')))->toBe(2)
+        ;
+    });
+
     test('follows the scopes a connected tab joins and leaves, also through a component added later', function (): void {
         $via = createVia();
         $page = countClientsPage($via);

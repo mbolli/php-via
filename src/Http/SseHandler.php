@@ -419,7 +419,7 @@ class SseHandler {
         $synced = true;
 
         try {
-            $context->syncWithoutViewTransition();
+            $context->getPatchManager()->syncOnConnect($this->via->loadedPages()->take($contextId));
             // Confirm the connection even when the sync had nothing to send: it clears the
             // shell's reconnect banner ($_disconnected) and flushes the headers now, not at
             // the first keep-alive.

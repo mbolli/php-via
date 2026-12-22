@@ -30,12 +30,11 @@ function counterPage(Via $via): void {
 }
 
 describe('a counter', function (): void {
-    test('the connect sends the view and the signals, and each increment the new view and value', function (): void {
+    test('the connect sends the signals and not the view the page loaded with, and each increment the new view and value', function (): void {
         $app = scenarioApp(counterPage(...));
         $tab = $app->open('/counter');
 
         expect($tab->patches())->toBe([
-            ['type' => 'elements', 'html' => '<div id="counter">Count: 0</div>', 'selector' => null, 'mode' => PatchMode::Outer],
             ['type' => 'signals', 'signals' => ['count' => 0]],
             ['type' => 'signals', 'signals' => ['_disconnected' => false]],
         ]);

@@ -59,7 +59,7 @@ final class SharedContextDirectory {
      *                            query of up to 512 bytes.
      * @param int $maxStateBytes  Serialized byte cap of one context's tab state
      */
-    public function __construct(int $maxRows = 4096, private int $maxRecordBytes = 1024, private int $maxStateBytes = 1024) {
+    public function __construct(private int $maxRows = 4096, private int $maxRecordBytes = 1024, private int $maxStateBytes = 1024) {
         $table = new Table($maxRows);
         $table->column('record', Table::TYPE_STRING, $maxRecordBytes);
         $table->column('expires', Table::TYPE_INT, 8);
@@ -132,19 +132,20 @@ final class SharedContextDirectory {
     /**
      * Drop a row that putHome() wrote while $home is still its home, under the context's lock.
      *
-     * @param array{int, int} $home worker id and process id
+     * @param array{int, int} $home       worker id and process id
+     * @param bool            $withRecord also drop a row that put() wrote
      *
      * @throws \RuntimeException if the lock is not taken in time
      */
-    public function releaseHome(string $contextId, array $home): void {
+    public function releaseHome(string $contextId, array $home, bool $withRecord = false): void {
         $key = self::key($contextId);
         if (!$this->table->exists($key)) {
             return;
         }
 
-        $this->stateLock->run((string) (crc32($key) % self::STATE_STRIPES), function () use ($key, $home): void {
+        $this->stateLock->run((string) (crc32($key) % self::STATE_STRIPES), function () use ($key, $home, $withRecord): void {
             $row = $this->table->get($key);
-            if (\is_array($row) && (string) $row['record'] === '' && [(int) $row['hwid'], (int) $row['hpid']] === $home) {
+            if (\is_array($row) && ($withRecord || (string) $row['record'] === '') && [(int) $row['hwid'], (int) $row['hpid']] === $home) {
                 $this->table->del($key);
             }
         });
@@ -289,6 +290,11 @@ final class SharedContextDirectory {
 
     public function forget(string $contextId): void {
         $this->table->del(self::key($contextId));
+    }
+
+    /** Whether more than half the rows are taken. */
+    public function isFillingUp(): bool {
+        return $this->count() > intdiv($this->maxRows, 2);
     }
 
     /** Number of context records currently held. */
