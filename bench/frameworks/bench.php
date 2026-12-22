@@ -23,13 +23,12 @@ foreach (array_slice($argv, 3) as $a) {
 }
 
 final class Http {
+    public int $bytes = 0;
     private Client $c;
     private string $buf = '';
 
     /** @var array<string, string> */
     private array $cookies = [];
-
-    public int $bytes = 0;
 
     public function __construct(private readonly int $port = 8080) {
         $this->connect();
@@ -365,7 +364,7 @@ final class ViaTab extends Tab {
 }
 
 function pollEvery(float $poll, Closure $stop, Closure $do): void {
-    $next = microtime(true) + mt_rand() / mt_getrandmax() * $poll;
+    $next = microtime(true) + mt_rand() / getrandmax() * $poll;
     while (!$stop()) {
         $wait = $next - microtime(true);
         if ($wait > 0) {
@@ -448,7 +447,7 @@ function inProcesses(int $procs, Closure $work, Closure $meanwhile): array {
         $pid = pcntl_fork();
         if ($pid === 0) {
             $out = [];
-            mt_srand($p + 1);
+            srand($p + 1);
             Co::run(static function () use ($work, $p, &$out): void {
                 $work($p, static function (mixed $r) use (&$out): void { $out[] = $r; });
             });

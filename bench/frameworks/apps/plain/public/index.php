@@ -30,16 +30,16 @@ $e = static fn (int|string $v): string => htmlspecialchars((string) $v, ENT_QUOT
 ?>
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Customers</title><meta name="csrf" content="<?= $csrf ?>"></head>
+<head><meta charset="utf-8"><title>Customers</title><meta name="csrf" content="<?php echo $csrf; ?>"></head>
 <body>
 <main id="app">
 <h1>Customers</h1>
-<div id="counter"><p>Count: <b id="n"><?= $n ?></b></p></div>
+<div id="counter"><p>Count: <b id="n"><?php echo $n; ?></b></p></div>
 <button>Add one</button>
-<div id="ticker"><p>Live: <b id="live"><?= bench_live() ?></b></p></div>
+<div id="ticker"><p>Live: <b id="live"><?php echo bench_live(); ?></b></p></div>
 <table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Amount</th></tr></thead><tbody>
 <?php foreach (bench_rows() as $row) { ?>
-<tr class="row"><td><?= $e($row['id']) ?></td><td><?= $e($row['name']) ?></td><td><?= $e($row['email']) ?></td><td><?= $e($row['amount']) ?></td></tr>
+<tr class="row"><td><?php echo $e($row['id']); ?></td><td><?php echo $e($row['name']); ?></td><td><?php echo $e($row['email']); ?></td><td><?php echo $e($row['amount']); ?></td></tr>
 <?php } ?>
 </tbody></table>
 </main>

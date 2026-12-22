@@ -17,6 +17,7 @@ final class Kernel extends BaseKernel {
 
     public function registerBundles(): iterable {
         yield new FrameworkBundle();
+
         yield new TwigBundle();
         if ($this->environment === 'mercure') {
             yield new MercureBundle();
