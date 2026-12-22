@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends nginx unzip git
     && docker-php-ext-install -j"$(nproc)" pcntl sockets \
     && (yes '' || true) | pecl install openswoole-26.2.0 \
     && docker-php-ext-enable openswoole --ini-name zz-openswoole.ini \
+    && pecl install brotli-0.21.1 zstd && docker-php-ext-enable brotli zstd \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
 COPY --from=dunglas/mercure@sha256:c897b2a65b8069a0fdd1c2c6b28da3fc027bf161fa32caafb07ce77514d9d30b /usr/bin/caddy /usr/bin/mercure
 COPY bench/frameworks/conf/mercure.Caddyfile /etc/mercure.Caddyfile

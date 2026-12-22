@@ -14,6 +14,10 @@ final class Counter extends Component {
         ++$this->n;
     }
 
+    public function slow(): void {
+        bench_burn();
+    }
+
     public function render(): View {
         return view('livewire.counter');
     }
