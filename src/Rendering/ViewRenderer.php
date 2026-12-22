@@ -66,7 +66,8 @@ class ViewRenderer {
                 if ($this->logger->debugEnabled) {
                     $this->logger->debug("Using shared update render for scope: {$scope}", $context);
                 }
-                $this->recordCacheHit($scope, $context);
+                // A count, not a span each: a broadcast has one hit per tab.
+                Tracer::current()?->increment('cache.hits');
 
                 return $cached;
             }
@@ -201,25 +202,6 @@ class ViewRenderer {
 
         // Distinct span name for components so they stand out in the waterfall.
         return $tracer->span($isComponent ? 'render.component' : 'render.regions', $run, $attributes);
-    }
-
-    /**
-     * Record a zero-duration render span flagged as a cache hit so the waterfall
-     * shows that a render was served from the view cache.
-     */
-    private function recordCacheHit(string $scope, Context $context): void {
-        $tracer = Tracer::current();
-        if ($tracer === null) {
-            return;
-        }
-
-        $isComponent = $context->getComponentManager()->isComponent();
-        $attributes = ['render.scope' => $scope, 'cache.hit' => true];
-        if ($isComponent) {
-            $attributes['component'] = $context->getNamespace() ?? $context->getId();
-        }
-
-        $tracer->span($isComponent ? 'render.component' : 'render.regions', static fn () => null, $attributes, 'cache');
     }
 
     private function noteFanOutRender(string $html, string $scope, Context $context): void {

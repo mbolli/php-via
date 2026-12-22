@@ -110,7 +110,7 @@ private static function getCell(int $row, int $col): string {
         <tbody>
             <tr><td><code>request</code></td><td>page load and action root spans</td><td>gray</td></tr>
             <tr><td><code>render</code></td><td><code>render.regions</code>, <code>render.component</code></td><td>green</td></tr>
-            <tr><td><code>cache</code></td><td>shared render hits</td><td>yellow</td></tr>
+            <tr><td><code>cache</code></td><td>your <code>cache.*</code> spans; shared renders are counted as <code>cache.hits</code> on the span around them</td><td>yellow</td></tr>
             <tr><td><code>db</code></td><td>your <code>db.*</code> spans</td><td>blue</td></tr>
             <tr><td><code>sse</code></td><td>broadcast fan-out</td><td>violet</td></tr>
             <tr><td>anything else</td><td>your own spans</td><td>teal</td></tr>

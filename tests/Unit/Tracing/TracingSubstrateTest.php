@@ -137,6 +137,22 @@ describe('TraceStore', function (): void {
         expect(array_column($recent, 'label'))->toBe(['e', 'd', 'c']);
     });
 
+    test('since() keeps delivering once the buffer is full', function (): void {
+        $store = new TraceStore(3);
+        $tracer = new Tracer($store, testMode: true);
+
+        $seen = [];
+        $cursor = 0;
+        foreach (range(1, 8) as $n) {
+            $tracer->startTrace("t{$n}");
+            $tracer->endTrace();
+            array_push($seen, ...array_column($store->since($cursor), 'label'));
+            $cursor = $store->cursor();
+        }
+
+        expect($seen)->toBe(['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']);
+    });
+
     test('since() returns only traces past the cursor', function (): void {
         $store = new TraceStore(10);
         $tracer = new Tracer($store, testMode: true);

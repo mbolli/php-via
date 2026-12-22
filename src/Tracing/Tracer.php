@@ -165,6 +165,14 @@ final class Tracer {
     }
 
     /**
+     * Add one to a counter on the current span.
+     */
+    public function increment(string $key): void {
+        $span = $this->currentSpan();
+        $span?->setAttribute($key, (int) ($span->getAttributes()[$key] ?? 0) + 1);
+    }
+
+    /**
      * Annotate the innermost open span for the current coroutine.
      */
     public function setAttribute(string $key, mixed $value): void {
