@@ -4,6 +4,14 @@ All notable changes to php-via will be documented in this file.
 
 ## [Unreleased]
 
+### New
+
+- **`$c->offload(Report::total(...), [2026])` runs CPU work in a task worker**, and the action waits for the result while
+  the worker serves its other tabs. Set their number with `Config::withTaskWorkers()`. See
+  [CPU work in a task worker](https://via.zweiundeins.gmbh/docs/deployment#cpu-work).
+- **A blocked worker is logged:** after 100 ms or more without a turn of the event loop, a warning names the action, page,
+  timer or task that ran. Change the limit with `Config::withBlockedWorkerWarning()`.
+
 ## [0.15.0] - 2026-12-22
 
 ### Breaking changes

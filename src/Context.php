@@ -741,6 +741,28 @@ class Context {
     }
 
     /**
+     * Run a function in a process of its own and wait for what it returns, while this worker serves its other tabs.
+     *
+     * For work that keeps the CPU busy, such as a report, an image or a large export. Needs
+     * Config::withTaskWorkers(). See Via::offload() for what can cross.
+     *
+     * ```php
+     * $c->action(function (Context $c) use ($total): void {
+     *     $total->setValue($c->offload(Report::total(...), [2026]));
+     * }, 'report');
+     * ```
+     *
+     * @param callable    $task    a function or a public static method, such as Report::total(...)
+     * @param list<mixed> $args    its arguments, which are copied
+     * @param float       $timeout seconds to wait, the time in the queue included
+     *
+     * @throws \RuntimeException when $task threw, or no answer came in time
+     */
+    public function offload(callable $task, array $args = [], float $timeout = 30.0): mixed {
+        return $this->app->offload($task, $args, $timeout);
+    }
+
+    /**
      * Whether this context was destroyed: its tab is gone for good and its onCleanup() callbacks ran.
      *
      * A revival builds a new context under the same id, so this one stays destroyed. A spawn() task

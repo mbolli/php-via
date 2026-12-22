@@ -140,6 +140,9 @@ final class Config {
      */
     private int $workerNum = 1;
 
+    /** Task workers for Context::offload(), see withTaskWorkers(). */
+    private int $taskWorkerNum = 0;
+
     private ?string $globalStatePath = null;
 
     private int $globalStateFlushMs = 1000;
@@ -191,6 +194,9 @@ final class Config {
      * Milliseconds between a worker's cycle collector runs; 0 for none.
      */
     private int $gcIntervalMs = 30_000;
+
+    /** Warn when a worker is blocked for this many ms; 0 for never. */
+    private int $blockedWorkerWarningMs = 100;
 
     /**
      * Whether workers turn PHP's own collector runs off and run the collector when their memory grows.
@@ -999,6 +1005,36 @@ final class Config {
     }
 
     /**
+     * Start $n processes that run Context::offload() jobs, so CPU work does not hold up a worker's tabs.
+     *
+     * Each runs one job at a time and the others wait, so $n is also the most CPU cores the jobs use.
+     * They cost the memory of a PHP process each, also when idle. onWorkerStart() callbacks do not run in them.
+     *
+     * @param int $n 0, the default, for none
+     */
+    public function withTaskWorkers(int $n): self {
+        $this->assertMutable(__FUNCTION__);
+        $this->taskWorkerNum = max(0, $n);
+
+        return $this;
+    }
+
+    /**
+     * Log a warning when a worker is blocked for $ms milliseconds or longer (default 100).
+     *
+     * A worker runs one piece of PHP at a time, so all its tabs wait while an action computes or makes a call no
+     * coroutine hook covers. The warning names the action, page, timer or task that ran, once a minute each.
+     *
+     * @param int $ms 0 turns it off
+     */
+    public function withBlockedWorkerWarning(int $ms): self {
+        $this->assertMutable(__FUNCTION__);
+        $this->blockedWorkerWarningMs = max(0, $ms);
+
+        return $this;
+    }
+
+    /**
      * Tune the OpenSwoole\Table that backs GlobalState in multi-worker mode.
      *
      * $maxRows is a FLOOR, not a ceiling. OpenSwoole rounds the allocation up (power of two,
@@ -1500,6 +1536,7 @@ final class Config {
             actionRateLimit: $this->actionRateLimit,
             actionRateWindow: $this->actionRateWindow,
             gcIntervalMs: $this->gcIntervalMs,
+            blockedWorkerWarningMs: $this->blockedWorkerWarningMs,
             gcOnGrowth: $this->gcOnGrowth,
             contextCleanupDelayMs: $this->contextCleanupDelayMs,
             contextConnectTimeoutMs: $this->contextConnectTimeoutMs,
@@ -1515,6 +1552,7 @@ final class Config {
             h2c: $this->h2c,
             brokerErrorHandler: $this->brokerErrorHandler === null ? null : \Closure::fromCallable($this->brokerErrorHandler),
             workerNum: $this->workerNum,
+            taskWorkerNum: $this->taskWorkerNum,
             sessionTableRows: $this->sessionTableRows,
             sessionTableValueBytes: $this->sessionTableValueBytes,
             contextDirectoryRows: $this->contextDirectoryRows,

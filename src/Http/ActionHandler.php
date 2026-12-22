@@ -149,6 +149,7 @@ class ActionHandler {
         $scope->bind();
         $this->via->actionStarted($contextId);
         $this->via->getStats()->trackAction();
+        $watched = $this->via->watchBegin("action {$actionId} of {$context->getRoute()}");
 
         try {
             // Inject signals into context
@@ -180,6 +181,7 @@ class ActionHandler {
             $response->status(500);
             $response->end('Action failed');
         } finally {
+            $this->via->watchEnd($watched);
             $scope->unbind();
             if ($traceStarted) {
                 $tracer->endTrace();

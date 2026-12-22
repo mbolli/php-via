@@ -192,9 +192,12 @@ class RequestHandler {
             $tracer->setAttribute('http.target', $path);
         }
 
+        $watched = $this->via->watchBegin("page {$route}");
+
         try {
             $this->doHandlePage($request, $response, $route, $handler, $params, $method, $path, $requestStart, $requestAttributes, $tracer);
         } finally {
+            $this->via->watchEnd($watched);
             if ($traceStarted) {
                 $tracer->endTrace();
             }
