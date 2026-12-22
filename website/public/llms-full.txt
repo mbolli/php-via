@@ -583,11 +583,12 @@ same php-via version.
 
 ### Capacity and memory
 
-Measured on the website with 0.14.0 (one worker, two cores at full clock, Brotli level 4): a page
-view costs 1.5 to 5.8 ms of CPU with the onGrowth collector below, and 20 to 55 KB until its stream
-connects or the connect timeout (30 s) passes; an open tab costs 320 to 420 KB with Brotli level 2 (the default), 590 to 670 KB at level 4, 75 to 145 KB at level 1 and 50
-to 95 KB without Brotli, mostly the stream encoder's window; a private action 0.11 to 0.14 ms; a
-broadcast about 0.05 ms per receiving tab. A broadcast to a page's scope re-renders every component
+Measured on the website with 0.15.0 (one worker, a core at full clock, Brotli level 2, the
+default): a page view costs 0.5 to 1.2 ms of CPU with the onGrowth collector below, and 14 to 56 KB
+until its stream connects or the connect timeout (30 s) passes; opening a tab costs about 1.5 ms; an
+open tab costs 325 to 425 KB, 590 to 690 KB at level 4, 75 to 160 KB at level 1 and 45 to 95 KB
+without Brotli, mostly the stream encoder's window; a private action 0.10 to 0.12 ms; a broadcast
+about 0.03 ms per receiving tab. A broadcast to a page's scope re-renders every component
 on the page, so give busy widgets a custom scope and broadcast to it, keep presence indicators out of
 Scope::GLOBAL, and pass `shareRender: true` to views that are the same for every tab. A view that
 returns '' on updates (`fn (bool $isUpdate) => $isUpdate ? '' : ...`) renders a static page once.
