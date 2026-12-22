@@ -8,7 +8,7 @@ page, measured on 0.14.0 with the harness in `bench/capacity` (`bench/capacity/R
 
 - A page view of 21 to 86 KB of HTML costs 1.3 to 4.2 ms of CPU, and its context 14 to 37 KB until
   the stream connects or the connect timeout (30 s) passes.
-- An open tab costs 320 to 420 KB with Brotli level 2, the default since 0.14.6, 570 to 670 KB at level 4,
+- An open tab costs 320 to 420 KB with Brotli level 2, the default since 0.15, 570 to 670 KB at level 4,
   65 to 145 KB at level 1 and 40 to 95 KB without Brotli, mostly the stream encoder's window. A busy
   stream's encoder grows to about 9 MB at levels 2 to 4 (see the Brotli section below).
 - A private action with a `sync()` costs 0.16 to 0.20 ms, a broadcast about 0.05 ms per receiving
