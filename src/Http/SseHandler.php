@@ -487,26 +487,44 @@ class SseHandler {
                     break;
                 }
 
-                // Drop this frame rather than parking in write() behind a client that
-                // is not draining its socket. See shouldDropFrame().
-                if (!PatchManager::isOneShot($patch) && $patch['type'] === 'elements') {
-                    $wasBackedUp = $backedUp;
-                    $backedUp = $this->isBackedUp($response, $backedUp);
-                    if ($backedUp) {
-                        ++$droppedFrames;
+                try {
+                    // The patches of one sync go out in one write, so they are compressed once.
+                    $output = '';
+                    $confirms = [];
+                    $backlogChecked = false;
+                    do {
+                        // Drop this frame rather than parking in write() behind a client that
+                        // is not draining its socket. See shouldDropFrame().
+                        if (!PatchManager::isOneShot($patch) && $patch['type'] === 'elements') {
+                            $wasBackedUp = $backedUp;
+                            if (!$backlogChecked) {
+                                $backedUp = $this->isBackedUp($response, $backedUp);
+                                $backlogChecked = true;
+                            }
+                            if ($backedUp) {
+                                ++$droppedFrames;
 
-                        // Log the transition only. A stalled client can drop thousands of
-                        // frames, and one line per frame would bury everything else.
-                        if (!$wasBackedUp) {
-                            $this->via->log('debug', "Client backlog exceeded, dropping element frames: {$contextId}", $context);
+                                // Log the transition only. A stalled client can drop thousands of
+                                // frames, and one line per frame would bury everything else.
+                                if (!$wasBackedUp) {
+                                    $this->via->log('debug', "Client backlog exceeded, dropping element frames: {$contextId}", $context);
+                                }
+
+                                continue;
+                            }
                         }
 
+                        $output .= $this->sendSSEPatch($sse, $patch);
+                        if (isset($patch['confirm'])) {
+                            $confirms[] = $patch['confirm'];
+                        }
+                    } while (($patch = $context->getPatchManager()->nextOfFrame()) !== null);
+
+                    if ($output === '') {
                         continue;
                     }
-                }
 
-                try {
-                    if (!$this->writeOutput($response, $this->sendSSEPatch($sse, $patch), $brotliWrite)) {
+                    if (!$this->writeOutput($response, $output, $brotliWrite)) {
                         break;
                     }
                     $lastWriteNs = hrtime(true);
@@ -516,8 +534,8 @@ class SseHandler {
                     // that dies in the queue therefore leaves its signals dirty and is
                     // resent by the next sync instead of silently stranding the client.
                     // Note write() returning true means "buffered", not "received".
-                    if (isset($patch['confirm'])) {
-                        ($patch['confirm'])();
+                    foreach ($confirms as $confirm) {
+                        $confirm();
                     }
                 } catch (\Throwable $e) {
                     $this->via->log('debug', 'Patch write exception, client disconnected: ' . $e->getMessage(), $context);

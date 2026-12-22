@@ -11,7 +11,7 @@
     </p>
     <p class="note">
         Measured on two physical cores of an Intel i5-13500 held at full clock, with one worker, PHP 8.5,
-        OpenSwoole 26.2, opcache on and Brotli level 4. Page views ran with the growth-based cycle collector
+        OpenSwoole 26.2, opcache on and Brotli level 4, except the level 2 rows, which are from December 2026. Page views ran with the growth-based cycle collector
         this website uses (<a href="#cycle-collector">below</a>). A virtual server's core is usually slower: scale
         the CPU figures as described in <a href="#measure">measuring your own app</a>. Memory figures carry over.
     </p>
@@ -22,7 +22,7 @@
         <tbody>
             <tr><td>Page view (35 to 173&nbsp;KB of HTML)</td><td>1.5 to 5.8&nbsp;ms</td><td>20 to 55&nbsp;KB until the stream connects or 30&nbsp;s pass</td></tr>
             <tr><td>Opening a tab (page view plus stream)</td><td>3.0 to 6.1&nbsp;ms</td><td>see the next row</td></tr>
-            <tr><td>Open tab, Brotli level 4</td><td>none while idle</td><td>590 to 670&nbsp;KB</td></tr>
+            <tr><td>Open tab, Brotli level 2 (default)</td><td>none while idle</td><td>320 to 420&nbsp;KB</td></tr>
             <tr><td>Open tab, Brotli level 1</td><td>none while idle</td><td>75 to 145&nbsp;KB</td></tr>
             <tr><td>Open tab, no Brotli</td><td>none while idle</td><td>50 to 95&nbsp;KB</td></tr>
             <tr><td>Private action with a <code>sync()</code></td><td>0.11 to 0.14&nbsp;ms</td><td></td></tr>
@@ -47,14 +47,15 @@
     <table>
         <thead><tr><th>Home page, 500 tabs, 20 broadcasts per second</th><th>Memory per tab</th><th>Bytes per tab per second</th></tr></thead>
         <tbody>
-            <tr><td>Brotli level 4 (default)</td><td>671&nbsp;KB</td><td>0.69&nbsp;KB</td></tr>
+            <tr><td>Brotli level 4</td><td>671&nbsp;KB</td><td>0.69&nbsp;KB</td></tr>
+            <tr><td>Brotli level 2 (default)</td><td>413&nbsp;KB</td><td>0.72&nbsp;KB</td></tr>
             <tr><td>Brotli level 1</td><td>145&nbsp;KB</td><td>10.84&nbsp;KB</td></tr>
             <tr><td>No Brotli</td><td>93&nbsp;KB</td><td>25.32&nbsp;KB</td></tr>
         </tbody>
     </table>
     <p>
         The encoder grows with traffic: a busy stream, such as a live game board, levels off near 9&nbsp;MB
-        at level 4 and 575&nbsp;KB at level 1. On a server short of memory and not of bandwidth, set
+        at levels 2 to 4 and 575&nbsp;KB at level 1. On a server short of memory and not of bandwidth, set
         <code>withBrotli(true, 1)</code>; the second argument is the level for responses and streams.
     </p>
 
@@ -188,7 +189,7 @@ $app->page('/docs/install', function (Context $c): void {
     <table>
         <thead><tr><th>Load</th><th>Estimate</th></tr></thead>
         <tbody>
-            <tr><td>Open docs tabs, Brotli level 4</td><td>about 2,100</td></tr>
+            <tr><td>Open docs tabs, Brotli level 2</td><td>about 3,800</td></tr>
             <tr><td>Open docs tabs, Brotli level 1</td><td>about 16,000</td></tr>
             <tr><td>Crawler traffic</td><td>50 pages per second hold 30 to 80&nbsp;MB</td></tr>
             <tr><td>Visitors arriving and leaving with 1,000 readers open</td><td>about 150 per second per core</td></tr>

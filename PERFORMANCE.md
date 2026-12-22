@@ -8,9 +8,9 @@ page, measured on 0.14.0 with the harness in `bench/capacity` (`bench/capacity/R
 
 - A page view of 21 to 86 KB of HTML costs 1.3 to 4.2 ms of CPU, and its context 14 to 37 KB until
   the stream connects or the connect timeout (30 s) passes.
-- An open tab costs 570 to 650 KB with Brotli level 4, 65 to 125 KB at level 1 and 40 to 75 KB
-  without Brotli, mostly the stream encoder's window. A busy stream's encoder grows to about 9 MB at
-  level 4 (see the Brotli section below).
+- An open tab costs 320 to 420 KB with Brotli level 2, the default since 0.14.6, 570 to 670 KB at level 4,
+  65 to 145 KB at level 1 and 40 to 95 KB without Brotli, mostly the stream encoder's window. A busy
+  stream's encoder grows to about 9 MB at levels 2 to 4 (see the Brotli section below).
 - A private action with a `sync()` costs 0.16 to 0.20 ms, a broadcast about 0.05 ms per receiving
   tab. A view renders once per broadcast for all tabs only with `view(..., shareRender: true)`.
 - A storm of 200 actions on 1,000 connected tabs converges in 34 ms (base before coalescing: 1.46 s).
@@ -339,9 +339,9 @@ Measured 2026-08-26 with ext-brotli 0.21.0 against **real captured Game-of-Life 
 | level | per encoder | at 2,000 conns | ratio | CPU per frame |
 |---|---|---|---|---|
 | 1 | 574 KB | **1.1 GB** | 19.0:1 | 90 µs |
-| 2 | 8,573 KB | 16.4 GB | 26.9:1 | 190 µs |
+| **2** (php-via default) | 8,573 KB | **16.4 GB** | 26.9:1 | 190 µs |
 | 3 | 8,567 KB | 16.3 GB | 27.8:1 | 218 µs |
-| **4** (php-via default) | 8,851 KB | **16.9 GB** | 30.3:1 | 277 µs |
+| 4 | 8,851 KB | 16.9 GB | 30.3:1 | 277 µs |
 | 5 | 9,677 KB | 18.5 GB | 40.3:1 | 450 µs |
 | 8 | 13,577 KB | 25.9 GB | 49.5:1 | 1,094 µs |
 | 11 | 31,474 KB | 60.0 GB | 75.3:1 | **94,551 µs** |
@@ -358,7 +358,9 @@ run held connections against a low-volume counter, so the ring buffers never gre
 `(level, mode, dict)` and hardcodes `BROTLI_DEFAULT_WINDOW` (22 = 4 MB). Neither lowering it to
 save memory nor raising it for the compression gains Anders Murphy reports is possible without an
 upstream extension change. The lever php-via has is the quality level, and it has a cliff: level 1
-costs 15× less memory and 3× less CPU than the default for 37% more bytes on the wire.
+costs 15× less memory and half the CPU of the default, level 2, for 42% more bytes on the wire. Small
+frames favour level 2 over 4 more than these 127 KB ones do: level 4 spends half its time on them building
+Huffman tables.
 
 **Level 11 must never be used for streaming**: 94 ms of CPU per frame, on the event loop.
 php-via uses it only for static assets, and since 0.14.0 never in a worker: files of up to 128 KiB

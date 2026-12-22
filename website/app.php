@@ -63,6 +63,9 @@ $config = (new Config())
     // The leaderboard animates each update in a view transition of about 400 ms, and a new one
     // skips the one still running. One render per 400 ms lets each transition finish.
     ->withBroadcastThrottle(Scope::routeScope('/examples/leaderboard'), 400)
+
+    // Each join, leave and keystroke in a chat room renders the room for everyone in it.
+    ->withBroadcastThrottle('example:chat:*', 200)
 ;
 
 // The Datastar + Rocket build, and the Starbase components the site copies into public/vendor/starbase

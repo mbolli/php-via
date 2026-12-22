@@ -117,6 +117,17 @@ Brotli level on the home page, 500 tabs, 20 shared clicks per second:
 | Level 1 | 145 KB | 10.84 KB | 39% |
 | No Brotli | 93 KB | 25.32 KB | 25% |
 
+Level 2 with one write per update, 0.14.5 against the change (2026-12-22, `n=500`, server on cores 2 and
+4 with free clocks, machine load 6 to 11):
+
+| | 0.14.5 (level 4) | One write, level 2 |
+|---|---|---|
+| Memory per `/` tab | 666 KB | 413 KB |
+| Memory per `/docs/api` tab | 574 KB | 321 KB |
+| Bytes on the wire per tab per second, 20 clicks/s | 0.71 KB | 0.72 KB |
+| CPU, 20 clicks/s | 57% | 34% |
+| Click visible p50 / p99 | 24 / 35 ms | 16 / 30 ms |
+
 ### Two workers
 
 `withWorkerNum(2)` with `SwooleBroker`, on the same two cores:

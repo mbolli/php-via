@@ -101,6 +101,9 @@ class Via {
     /** Passes one fan-out of a scope runs in a row; a broadcast still owed then goes to the next flush. */
     private const int MAX_SYNC_PASSES = 8;
 
+    /** How long a scheduled flush renders before it lets the worker's other coroutines run. */
+    private const int FLUSH_SLICE_NS = 8_000_000;
+
     /** Safety bound on flushes in a row caused by views broadcasting other scopes. */
     private const int MAX_BROADCAST_HOPS = self::MAX_SYNC_PASSES;
 
@@ -266,6 +269,9 @@ class Via {
 
     /** Set by serveInProcess(): this app runs without a server, see Testing\TestApp. */
     private bool $inProcess = false;
+
+    /** @var array<int, int> coroutine id of a scheduled flush => hrtime(true) its current slice began */
+    private array $flushSlices = [];
 
     private Application $app;
     private Router $router;
@@ -3423,7 +3429,30 @@ class Via {
             return;
         }
 
-        $this->runTickFlush();
+        $cid = Coroutine::getCid();
+        if (!$this->inProcess) {
+            $this->flushSlices[$cid] = hrtime(true);
+        }
+
+        try {
+            $this->runTickFlush();
+        } finally {
+            unset($this->flushSlices[$cid]);
+        }
+    }
+
+    /**
+     * In a scheduled flush whose slice is used up, let the worker's other coroutines run. A flush that a caller waits
+     * for, by flushBroadcasts() or at shutdown, has no slices and renders in one go.
+     */
+    private function pauseFlush(): void {
+        $cid = Coroutine::getCid();
+        if (!isset($this->flushSlices[$cid]) || hrtime(true) - $this->flushSlices[$cid] < self::FLUSH_SLICE_NS || $this->isShuttingDown()) {
+            return;
+        }
+
+        Coroutine::usleep(1000);
+        $this->flushSlices[$cid] = hrtime(true);
     }
 
     /**
@@ -3811,6 +3840,12 @@ class Via {
                 continue;
             }
             ++$count;
+
+            $this->pauseFlush();
+            // Its tab can close during this pause or an earlier one.
+            if ($context->isDestroyed()) {
+                continue;
+            }
 
             // Only a renewal moves the epoch this coroutine holds, so it is looked up once per pass and after each renewal.
             if ($epochs->renewals !== $renewals) {

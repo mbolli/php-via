@@ -2,6 +2,22 @@
 
 All notable changes to php-via will be documented in this file.
 
+## [Unreleased]
+
+### Improvements
+
+- **A long broadcast no longer blocks the worker.** A flush pauses after every 8 ms of rendering, so other
+  requests wait for one slice instead of the whole flush: 8 ms instead of 203 ms at the 99th percentile while
+  1,000 tabs of the Leaderboard example update. See
+  [Broadcasting](https://via.zweiundeins.gmbh/docs/broadcasting#timing).
+- **One write per update.** A sync's HTML and signals reach the tab in one write, compressed once.
+
+### Changed
+
+- **Brotli level 2 is the default for pages and streams**, instead of 4. Together with the single write, a
+  shared click to 500 tabs takes 40% less CPU for the same bytes, and an open tab 320 to 420 KB instead of 570
+  to 670 KB. Pages are 7 to 10% larger. `withBrotli(dynamicLevel: 4)` restores the earlier level.
+
 ## [0.14.5] - 2026-12-22
 
 ### Security

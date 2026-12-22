@@ -30,7 +30,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * so a writer that outlives its response does not keep the encoder buffers alive.
  */
 class BrotliMiddleware implements SseAwareMiddleware {
-    public function __construct(private int $level = 4) {}
+    public function __construct(private int $level = 2) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface {
         $encoding = $request->getHeaderLine('accept-encoding');
