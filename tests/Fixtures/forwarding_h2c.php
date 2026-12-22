@@ -155,8 +155,9 @@ $app->setInterval(static function () use ($app, $port): void {
             }
             stream_set_blocking($pipes[1], false);
             $seen = h2Drain($pipes[1], 0.8);
-            $streamPid = (int) h2Last($seen, 'PID');
-            echo 'stream_open=', (int) ($streamPid > 0), "\n";
+            // A stream that sends no HTML is served by the worker that rendered the page.
+            $streamPid = (int) (h2Last($seen, 'PID') ?: h2Last($page, 'PID'));
+            echo 'stream_open=', (int) ($streamPid > 0 && str_contains($seen, '_disconnected')), "\n";
 
             // A connection on another worker than the stream's; rejected ones stay open, as dispatch goes by fd.
             $rejected = [];

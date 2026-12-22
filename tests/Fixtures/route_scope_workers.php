@@ -90,13 +90,14 @@ $app->setInterval(static function () use ($app, $port): void {
         foreach ((array) ($client->set_cookie_headers ?? []) as $raw) {
             $cookie .= explode(';', (string) $raw)[0] . '; ';
         }
-        preg_match('/CTX:(.+?):END/', (string) $client->body, $m);
+        preg_match('/PID:(\d+):CTX:(.+?):END/', (string) $client->body, $m);
         $client->close();
 
-        $sock = openStream($port, $m[1] ?? '', $cookie);
+        $sock = openStream($port, $m[2] ?? '', $cookie);
         $seen = '';
-        $first = $sock === null ? null : readUntil($sock, '/HITS:(\d+):PID:(\d+)/', 5, $seen);
-        $streamPid = (int) ($first[2] ?? 0);
+        // A stream that sends no HTML is served by the worker that rendered the page.
+        $connected = $sock !== null && readUntil($sock, '/_disconnected/', 5, $seen) !== null;
+        $streamPid = !$connected ? 0 : (int) (preg_match('/HITS:\d+:PID:(\d+)/', $seen, $first) === 1 ? $first[1] : $m[1] ?? 0);
         echo 'stream_pid=', $streamPid, "\n";
 
         // Writes on the stream's worker render there at once; the first write elsewhere has to cross.
