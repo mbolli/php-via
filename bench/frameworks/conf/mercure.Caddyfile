@@ -1,0 +1,19 @@
+{
+	auto_https off
+	admin off
+	log {
+		level ERROR
+	}
+}
+http://127.0.0.1:3000 {
+	route {
+		mercure {
+			protocol_version_compatibility 8
+			transport local
+			anonymous
+			publisher_jwt benchmark-only-benchmark-only-benchmark-only
+			subscriber_jwt benchmark-only-benchmark-only-benchmark-only
+		}
+		respond 404
+	}
+}
