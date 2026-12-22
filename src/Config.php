@@ -879,7 +879,7 @@ final class Config {
      *
      * **The dynamic level is a memory decision, not just a bandwidth one.** A streaming Brotli
      * encoder holds per-connection state that grows toward the window cap as the stream feeds it,
-     * lazily (7 KB at init) but saturating after ~8 MB of traffic, and it never shrinks.
+     * lazily (7 KB at init, 264 KB after the first write at level 2, 15 KB at level 1) but saturating after ~8 MB of traffic, and it never shrinks.
      * Measured on real 127 KB Game-of-Life SSE frames, ext-brotli 0.21.0:
      *
      *   level | per encoder | at 2,000 conns |   ratio | CPU per frame
@@ -896,7 +896,7 @@ final class Config {
      * than egress (15x less memory, half the CPU, 42% more bytes on the wire), and raise the
      * level only when streams are few or low-volume.
      *
-     * Note the cost is driven by traffic, not connections: an idle stream stays near 7 KB. A
+     * Note the cost is driven by traffic, not connections: an idle stream stays near 0.3 MB. A
      * counter that ticks occasionally never approaches these numbers; a Game-of-Life board does.
      *
      * The sliding window itself is NOT tunable. ext-brotli's brotli_compress_init() takes only
