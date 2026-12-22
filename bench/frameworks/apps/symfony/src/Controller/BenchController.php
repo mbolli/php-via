@@ -36,4 +36,33 @@ final class BenchController extends AbstractController {
     public function live(): Response {
         return $this->render('live.html.twig', ['live' => bench_live()]);
     }
+
+    #[Route('/board', methods: ['GET'])]
+    public function board(CsrfTokenManagerInterface $csrf): Response {
+        return $this->render('board-page.html.twig', ['csrf' => $csrf->getToken('inc')->getValue(), 'board' => bench_board()]);
+    }
+
+    #[Route('/board/live', methods: ['GET'])]
+    public function boardLive(): Response {
+        return $this->render('board.html.twig', ['board' => bench_board()]);
+    }
+
+    #[Route('/paint', methods: ['POST'])]
+    public function paint(Request $request): Response {
+        if (!$this->isCsrfTokenValid('inc', $request->headers->get('X-CSRF-TOKEN'))) {
+            return new Response(status: 403);
+        }
+
+        return $this->render('board.html.twig', ['board' => bench_paint($request->query->getInt('cell'), $request->query->getInt('colour'))]);
+    }
+
+    #[Route('/slow', methods: ['POST'])]
+    public function slow(Request $request): Response {
+        if (!$this->isCsrfTokenValid('inc', $request->headers->get('X-CSRF-TOKEN'))) {
+            return new Response(status: 403);
+        }
+        bench_burn();
+
+        return new Response('done');
+    }
 }

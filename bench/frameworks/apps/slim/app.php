@@ -36,6 +36,7 @@ return (static function () use ($session): App {
     $twig = Twig::create(__DIR__ . '/templates', ['cache' => '/tmp/twig-slim', 'auto_reload' => false]);
 
     $app->get('/live', static fn (Request $q, Response $r): Response => $twig->render($r, 'live.html.twig', ['live' => bench_live()]));
+    $app->get('/board/live', static fn (Request $q, Response $r): Response => $twig->render($r, 'board.html.twig', ['board' => bench_board()]));
     $app->group('', static function (RouteCollectorProxy $group) use ($twig): void {
         $group->get('/', static function (Request $q, Response $r) use ($twig): Response {
             $s = $q->getAttribute('session');
@@ -52,6 +53,29 @@ return (static function () use ($session): App {
             $s['n'] = ($s['n'] ?? 0) + 1;
 
             return $twig->render($r, 'count.html.twig', ['n' => $s['n']]);
+        });
+        $group->get('/board', static function (Request $q, Response $r) use ($twig): Response {
+            $s = $q->getAttribute('session');
+            $s['csrf'] ??= bin2hex(random_bytes(16));
+
+            return $twig->render($r, 'board-page.html.twig', ['csrf' => $s['csrf'], 'board' => bench_board()]);
+        });
+        $group->post('/paint', static function (Request $q, Response $r) use ($twig): Response {
+            if (!hash_equals($q->getAttribute('session')['csrf'] ?? '', $q->getHeaderLine('X-CSRF-TOKEN'))) {
+                return $r->withStatus(403);
+            }
+            $p = $q->getQueryParams();
+
+            return $twig->render($r, 'board.html.twig', ['board' => bench_paint((int) $p['cell'], (int) $p['colour'])]);
+        });
+        $group->post('/slow', static function (Request $q, Response $r): Response {
+            if (!hash_equals($q->getAttribute('session')['csrf'] ?? '', $q->getHeaderLine('X-CSRF-TOKEN'))) {
+                return $r->withStatus(403);
+            }
+            bench_burn();
+            $r->getBody()->write('done');
+
+            return $r;
         });
     })->add($session);
     $app->addRoutingMiddleware();

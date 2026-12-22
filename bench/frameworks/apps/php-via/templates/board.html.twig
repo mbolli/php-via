@@ -1,0 +1,5 @@
+<main id="app" data-paint="{{ paint.url }}">
+<h1>Board</h1>
+{% block board %}<div id="board" data-v="{{ board.v }}">{% for c in board.cells %}<i class="c{{ c }}"></i>{% endfor %}</div>{% endblock %}
+
+</main>

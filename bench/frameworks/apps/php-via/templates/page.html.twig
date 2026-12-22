@@ -3,7 +3,7 @@
 <div id="counter"><p>Count: <b id="n" data-text="{{ n.ref }}">{{ n.int }}</b></p></div>
 <button data-on:click="@post('{{ inc.url }}')">Add one</button>
 <div id="ticker"><p>Live: <b id="live" data-text="{{ live.ref }}">{{ live.int }}</b></p></div>
-<table data-bump="{{ bump.url }}"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Amount</th></tr></thead><tbody>
+<table data-bump="{{ bump.url }}" data-slow="{{ slow.url }}"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Amount</th></tr></thead><tbody>
 {% for row in rows %}<tr class="row"><td>{{ row.id }}</td><td>{{ row.name }}</td><td>{{ row.email }}</td><td>{{ row.amount }}</td></tr>
 {% endfor %}
 </tbody></table>

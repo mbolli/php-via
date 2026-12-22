@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../shared/bench.php';
 
+/** @param array{v: int, cells: list<int>} $board */
+function board(array $board): void {
+    echo '<div id="board" data-v="', $board['v'], '">';
+    foreach ($board['cells'] as $c) {
+        echo '<i class="c', $c, '"></i>';
+    }
+    echo '</div>';
+}
+
 $path = strtok($_SERVER['REQUEST_URI'], '?');
 if ($path === '/live') {
     echo '<p>Live: <b id="live">', bench_live(), '</b></p>';
@@ -11,7 +20,29 @@ if ($path === '/live') {
     return;
 }
 
+if ($path === '/board/live') {
+    board(bench_board());
+
+    return;
+}
+
 session_start();
+if (($path === '/paint' || $path === '/slow') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!hash_equals($_SESSION['csrf'] ?? '', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '-')) {
+        http_response_code(403);
+
+        return;
+    }
+    if ($path === '/slow') {
+        bench_burn();
+        echo 'done';
+
+        return;
+    }
+    board(bench_paint((int) $_GET['cell'], (int) $_GET['colour']));
+
+    return;
+}
 if ($path === '/inc' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($_SESSION['csrf'] ?? '', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '-')) {
         http_response_code(403);
@@ -25,6 +56,13 @@ if ($path === '/inc' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $csrf = $_SESSION['csrf'] ??= bin2hex(random_bytes(16));
+if ($path === '/board') {
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Board</title><meta name="csrf" content="', $csrf, '"></head><body><main id="app"><h1>Board</h1>';
+    board(bench_board());
+    echo '</main></body></html>';
+
+    return;
+}
 $n = $_SESSION['n'] ??= 0;
 $e = static fn (int|string $v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 ?>

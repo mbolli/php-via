@@ -19,4 +19,22 @@ final class BenchController {
     public function live(): View {
         return view('live', ['live' => bench_live()]);
     }
+
+    public function board(): View {
+        return view('board-page', ['board' => bench_board()]);
+    }
+
+    public function boardLive(): View {
+        return view('board', ['board' => bench_board()]);
+    }
+
+    public function paint(Request $request): View {
+        return view('board', ['board' => bench_paint($request->integer('cell'), $request->integer('colour'))]);
+    }
+
+    public function slow(): string {
+        bench_burn();
+
+        return 'done';
+    }
 }
