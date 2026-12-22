@@ -86,9 +86,6 @@ class RequestHandler {
      */
     private const string REFUSED_EXTENSIONS = '/\.(?:php\d?|phps|phpt|pht|phtml|phar|inc)(?:[.~]|$)/i';
 
-    /** @var array<string, callable> */
-    private array $routes = [];
-
     private Via $via;
     private SseHandler $sseHandler;
     private ActionHandler $actionHandler;
@@ -149,13 +146,6 @@ class RequestHandler {
                 $response->end('Internal Server Error');
             }
         }
-    }
-
-    /**
-     * @param array<string, callable> $routes
-     */
-    public function setRoutes(array $routes): void {
-        $this->routes = $routes;
     }
 
     /**
@@ -475,16 +465,12 @@ class RequestHandler {
 
         // Handle page routes
         $params = [];
-        $handler = $this->via->getRouter()->matchRoute($path, $params);
-        if ($handler !== null) {
-            // Extract route pattern from matched route
-            foreach ($this->routes as $route => $h) {
-                if ($h === $handler) {
-                    $this->handlePageWithMiddleware($request, $response, $route, $handler, $params, $method, $path, $requestStart);
+        $route = $this->via->getRouter()->matchPattern($path, $params);
+        if ($route !== null) {
+            $handler = $this->via->getRouter()->getRoutes()[$route];
+            $this->handlePageWithMiddleware($request, $response, $route, $handler, $params, $method, $path, $requestStart);
 
-                    return;
-                }
-            }
+            return;
         }
 
         if ($allowed !== []) {

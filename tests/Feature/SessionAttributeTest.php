@@ -45,7 +45,6 @@ final class SessionRecorder implements SseAwareMiddleware {
 function sessionAttributeHandler(Via $via): RequestHandler {
     $handler = (new ReflectionProperty(Via::class, 'requestHandler'))->getValue($via);
     assert($handler instanceof RequestHandler);
-    $handler->setRoutes($via->getRouter()->getRoutes());
 
     return $handler;
 }

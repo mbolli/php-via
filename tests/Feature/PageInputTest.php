@@ -27,7 +27,6 @@ use Tests\Support\FakeStaticResponse;
 function pageInputLoad(Via $via, string $path, array $query): array {
     $handler = (new ReflectionProperty(Via::class, 'requestHandler'))->getValue($via);
     assert($handler instanceof RequestHandler);
-    $handler->setRoutes($via->getRouter()->getRoutes());
 
     $request = new Request();
     $request->server = ['request_uri' => $path, 'request_method' => 'GET', 'remote_addr' => '127.0.0.1'];

@@ -1188,7 +1188,6 @@ class Via {
             // Configure OpenSwoole for SSE streaming
             $this->server->set($settings);
 
-            $this->requestHandler->setRoutes($this->router->getRoutes());
             $this->stats->share();
 
             // SharedTable: allocate in master process so it is mmap'd into all workers
@@ -1340,11 +1339,6 @@ class Via {
                 foreach ($this->startCallbacks as $callback) {
                     $callback($workerId);
                 }
-
-                // Refresh route table: startCallbacks may have registered new routes (e.g. via
-                // the thin-bootstrap pattern where route registration is deferred to onWorkerStart
-                // so that USR1 hot reload picks up fresh class definitions from disk).
-                $this->requestHandler->setRoutes($this->router->getRoutes());
 
                 // Register server intervals (registered via setInterval()).
                 //
