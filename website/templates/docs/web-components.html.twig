@@ -387,11 +387,10 @@ $app->page('/thrust', function (Context $c): void {
     <p>
         Datastar's morph matches elements by <code>id</code>, so a list whose items carry ids keeps its
         elements, and the Rocket components inside them, when a sync or broadcast reorders it. Give each item
-        a stable id, such as the record's key, rather than its position. Before Datastar 1.0.5, a morph that
-        reordered keyed elements containing a Rocket component overflowed the stack; 1.0.5 fixed that
-        upstream (<a href="https://github.com/starfederation/datastar/issues/1218" target="_blank" rel="noopener">#1218</a>,
-        <a href="https://github.com/starfederation/datastar/issues/1209" target="_blank" rel="noopener">#1209</a>),
-        so both the official Rocket bundle and Starbase's build handle it.
+        a stable id, such as the record's key, rather than its position. A page that loads its own
+        Datastar bundle needs 1.0.5 or newer for this: in earlier versions, a morph that reorders keyed elements
+        containing a Rocket component overflows the stack (<a href="https://github.com/starfederation/datastar/issues/1218" target="_blank" rel="noopener">#1218</a>,
+        <a href="https://github.com/starfederation/datastar/issues/1209" target="_blank" rel="noopener">#1209</a>).
         <a href="https://github.com/mbolli/php-via/blob/master/public/DATASTAR.md" target="_blank" rel="noopener">public/DATASTAR.md</a>
         lists the source commits and the hashes the test suite checks.
     </p>

@@ -4,14 +4,14 @@
 <article>
     <h1>Broadcasting</h1>
     <p>
-        Broadcasting is how php-via pushes updates to multiple clients at once. When a user's action should
-        change what <em>everyone</em> sees (not just themselves), you broadcast to a scope.
+        A broadcast renders every tab in a scope again. Use it when one user's action changes what other users
+        see.
     </p>
 
-    <h2 id="the-basics">The basics</h2>
+    <h2 id="the-basics">Broadcasting a scope</h2>
     <p>
-        Call <code>$app-&gt;broadcast(scope)</code> after modifying shared state. Every context registered
-        in that scope will re-render its view and push the update via SSE:
+        Call <code>$app-&gt;broadcast(scope)</code> after modifying shared state. Every tab
+        in that scope renders its view again and gets the update over SSE:
     </p>
     {% code 'php' %}{% verbatim %}
 $increment = $c->action(function (Context $c) use ($app, $counter): void {
@@ -41,8 +41,8 @@ $c->broadcast(); // broadcasts to $c's primary scope
 
     <h2 id="auto-broadcast">Auto-broadcast on scoped signals</h2>
     <p>
-        Scoped signals auto-broadcast when <code>setValue()</code> is called. You don't always need
-        an explicit <code>broadcast()</code>. The auto-broadcast fires to the signal's scope:
+        A write that changes a scoped signal broadcasts the signal's scope, so it needs no
+        <code>broadcast()</code> call:
     </p>
     {% code 'php' %}{% verbatim %}
 // This signal is ROUTE-scoped. setValue() and increment() auto-broadcast to route:/
@@ -104,7 +104,7 @@ $config = (new Config())
         than the tick mean the worker spends more than two thirds of its time in them under sustained load,
         so climbing overruns are the signal to raise the tick or make the views cheaper.
     </p>
-    <p>What this means for your code:</p>
+    <p>For the code of your actions and views:</p>
     <ul>
         <li>Views render the state as it is when the fan-out runs. Ten broadcasts in one action send one
             frame with all ten changes, as long as the action does not wait on I/O between them: a database
@@ -151,20 +151,20 @@ $send = $c->action(function (Context $c) use ($app): void {
 
     <h2 id="connect-disconnect">Broadcasting on connect and disconnect</h2>
     <p>
-        Use <code>onClientConnect</code> / <code>onClientDisconnect</code> app-level hooks to broadcast
-        whenever a client joins or leaves. This replaces polling timers for presence features:
+        Broadcast from the app-level hooks <code>onClientConnect</code> and <code>onClientDisconnect</code>
+        when a client joins or leaves, so presence needs no polling timer:
     </p>
     {% code 'php' %}{% verbatim %}
 // Broadcast to the route when occupancy changes: presence counter stays live
 $app->onClientConnect(fn(Context $c) => $app->broadcast(Scope::routeScope($c->getRoute())));
 $app->onClientDisconnect(fn(Context $c) => $app->broadcast(Scope::routeScope($c->getRoute())));
 {% endverbatim %}{% endcode %}
-    <p>See <a href="/docs/lifecycle">Lifecycle</a> for full details on connect/disconnect hooks.</p>
+    <p>See <a href="/docs/lifecycle">Lifecycle</a> for both hooks.</p>
 
     <h2 id="global-state">Combining global state and broadcast</h2>
     <p>
-        Use <code>setGlobalState</code> to store shared data in process memory, then broadcast to re-render
-        all clients with the new value. The standard multiplayer pattern:
+        Store shared data with <code>setGlobalState()</code> or <code>mutateGlobalState()</code>, then broadcast
+        the scope of the tabs that show it:
     </p>
     {% code 'php' %}{% verbatim %}
 // Initialize once
@@ -179,7 +179,7 @@ $send = $c->action(function (Context $c) use ($app): void {
 }, 'send');
 {% endverbatim %}{% endcode %}
     <p>
-        <strong>Multi-worker note.</strong> With <code>withWorkerNum(&gt;1)</code>, GlobalState is backed
+        With <code>withWorkerNum()</code> above 1, GlobalState is backed
         by an <code>OpenSwoole\Table</code> shared across all workers. Values are PHP-serialized
         before storage; the default column size is 32&nbsp;KB per value and keys are at most 63 characters.
         Read-then-write loses updates when two workers do it at once, so append with

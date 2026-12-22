@@ -47,9 +47,9 @@ $c->view('todo.html.twig', fn (): array => ['todos' => $repository->all()]);
 
     <h2 id="partial-updates">Partial updates with <code>block:</code></h2>
     <p>
-        By default, every SSE update re-renders the <em>entire</em> template and sends it to the browser. When
-        your template uses Twig blocks, you can tell php-via to send only a named block on updates, keeping the
-        initial page load complete while making SSE patches smaller and faster:
+        By default, every SSE update renders the <em>entire</em> template and sends it to the browser. With
+        <code>block:</code>, the page load renders the whole template and updates render and send only the named
+        Twig block:
     </p>
     {% code 'php' %}{% verbatim %}
 // On initial load: renders the full template (layout, nav, content)
@@ -95,8 +95,8 @@ $c->view('todo.html.twig', fn (): array => ['todos' => self::$todos], block: 'de
         <li><strong>Give block content a root element with a unique <code>id</code></strong>:
             Datastar uses the root element's <code>id</code> to find the morph target in the DOM.
             Any unique ID works (e.g. <code>todo-list</code>, <code>game-grid</code>).</li>
-        <li><strong>Don't need it</strong> when only signals change: they reach the page without a render.</li>
-        <li><strong>Don't need it</strong> for <a href="/docs/components">components</a>: each
+        <li><strong>You don't need it</strong> when only signals change: they reach the page without a render.</li>
+        <li><strong>You don't need it</strong> for <a href="/docs/components">components</a>: each
             component already patches only its own <code>&lt;div&gt;</code>.</li>
     </ul>
     <p>Twig renders single blocks. With a template engine that cannot, <code>block:</code> throws.</p>

@@ -4,8 +4,8 @@
 <article>
     <h1>Lifecycle</h1>
     <p>
-        php-via provides hooks at every stage, from a worker's start to a tab's last cleanup. Use them to
-        manage timers, presence tracking, background work and resource cleanup.
+        php-via has hooks from a worker's start to a tab's last cleanup, for timers, presence, background work
+        and releasing resources.
     </p>
 
     <h2 id="workers">Worker start and stop</h2>
@@ -33,7 +33,7 @@ $app->onWorkerStop(function (int $workerId) use ($db): void {
     </p>
 
     <h2 id="connection-lifecycle">Connection lifecycle</h2>
-    <p>Here's what happens for each tab:</p>
+    <p>Each tab goes through these steps:</p>
     <ol>
         <li><strong>Page load (GET)</strong>: the page handler runs, the initial HTML is rendered</li>
         <li><strong>SSE connect (GET /_sse)</strong>: the view renders again and <code>onClientConnect</code> fires</li>
@@ -149,11 +149,11 @@ $config->withSseKeepAliveMs(15_000); // default; 0 sends no comment
 
     <h3 id="revival">Revival: reconnecting after cleanup, without a reload</h3>
     <p>
-        When a tab is backgrounded, Datastar closes the <code>/_sse</code> stream (the right thing for
-        battery and data on mobile). If it stays hidden past the cleanup delay, the context is
-        destroyed. Rather than hard-reloading the returning tab, which wipes local
-        (<code>_</code>-prefixed) signals the server never saw, scroll position, and focus, php-via
-        <strong>revives</strong> it: the server rebuilds an equivalent context with the
+        When a tab is backgrounded, Datastar closes the <code>/_sse</code> stream, which saves battery
+        and data on mobile. If it stays hidden past the cleanup delay, the context is
+        destroyed. When the tab returns, php-via <strong>revives</strong> it, so it keeps its scroll
+        position, its focus and the local (<code>_</code>-prefixed) signals the server never saw, which a
+        reload would lose. The server rebuilds an equivalent context with the
         <em>same</em> context ID (so the already-loaded DOM's bindings and action URLs keep working)
         and re-seeds the signal values the client still holds and sends on reconnect. Server-owned
         TAB signals (<code>clientWritable: false</code>, or every TAB signal under
@@ -242,7 +242,7 @@ $app->onClientDisconnect(function (Context $c) use ($app): void {
 });
 {% endverbatim %}{% endcode %}
 
-    <p>These two hooks together replace a polling timer for presence features. See <a href="/docs/broadcasting">Broadcasting</a>.</p>
+    <p>With both hooks, presence needs no polling timer. See <a href="/docs/broadcasting">Broadcasting</a>.</p>
 
     <h2 id="on-cleanup">onCleanup (per-context)</h2>
     <p>
@@ -281,7 +281,7 @@ $c->setInterval(function () use ($elapsed, $c): void {
 {% endverbatim %}{% endcode %}
 
     <p>
-        No need to store the timer ID or cancel it manually: it cleans up with the context. A throw from the
+        You do not have to store the timer ID or cancel it. A throw from the
         callback is logged, reaches <code>onError()</code> as <code>ErrorPhase::Timer</code>, and the timer keeps
         running.
     </p>
@@ -299,7 +299,7 @@ $app->setInterval(function () use ($app, $prices): void {
 }, 5000);
 {% endverbatim %}{% endcode %}
     <p>
-        Under the hood <code>setInterval()</code> calls <code>Timer::tick()</code> when the leader worker starts
+        <code>$app-&gt;setInterval()</code> calls <code>Timer::tick()</code> when the leader worker starts
         and clears it when that worker stops. Pass <code>everyWorker: true</code> to arm it in every worker
         instead, for work that belongs to each process. Call <code>Timer::tick()</code> from <code>onWorkerStart()</code> yourself
         when you need the timer ID for conditional logic; <code>onWorkerStart()</code> runs in every worker, so that

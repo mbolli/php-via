@@ -364,7 +364,7 @@ $c->action(function () use ($app, $count): void {
 $count = $c->signal(0, 'count', Scope::GLOBAL);
 $c->action(fn () => $count->increment(), 'increment');   // atomic across workers, broadcasts
         {% endverbatim %}{% endcode %}
-        <p><strong>When is <code>globalState</code> right?</strong> For server-side values that no
+        <p>Use <code>globalState</code> for server-side values that no
         <code>data-text</code> or <code>data-bind</code> shows, such as a status a view reads, or data shared
         between routes without a common scope.</p>
     </details>

@@ -4,8 +4,7 @@
 <article>
     <h1>Development</h1>
     <p>
-        This page covers the local development workflow: starting a dev server with hot PHP reload,
-        file watching with <code>entr</code>, what dev mode changes, and running tests.
+        How to start a dev server with hot PHP reload, what dev mode changes, and how to run the tests.
     </p>
 
     <h2 id="quick-start">Quick start</h2>
@@ -19,7 +18,7 @@ composer run dev
     {% endverbatim %}{% endcode %}
 
     <h2 id="prerequisites">Prerequisites</h2>
-    <p>Beyond PHP + OpenSwoole + Composer, the dev workflow needs two extra tools:</p>
+    <p>Besides PHP, OpenSwoole and Composer, the dev workflow uses two tools:</p>
     <ul>
         <li>
             <strong><code>entr</code></strong>: file watcher that triggers a command when watched files change.<br>
@@ -31,7 +30,7 @@ composer run dev
             Install from <a href="https://pnpm.io" target="_blank" rel="noopener">pnpm.io</a>.
         </li>
     </ul>
-    <p><code>scripts/dev.sh</code> checks for <code>entr</code> at startup and exits with install instructions if it's missing. <code>pnpm</code> is optional: CSS watch is silently skipped if it's absent.</p>
+    <p><code>scripts/dev.sh</code> checks for <code>entr</code> at startup and exits with install instructions if it's missing. <code>pnpm</code> is optional: without it, the script skips the CSS watcher without a message.</p>
 
     <h2 id="dev-server">What <code>composer run dev</code> does</h2>
     <p>It starts three concurrent processes:</p>
@@ -40,7 +39,7 @@ composer run dev
         <li><strong>CSS watcher</strong>: <code>pnpm dev</code> (PostCSS <code>--watch</code>, website only)</li>
         <li><strong>PHP file watcher</strong>: <code>find … | entr -dn kill -USR1 $MASTER_PID</code></li>
     </ol>
-    <p>Ctrl+C kills all three cleanly.</p>
+    <p>Ctrl+C stops all three.</p>
 
     <p><strong><code>APP_ENV=dev</code></strong> makes the website's <code>app.php</code> call <code>withDevMode(true)</code> and enables:</p>
     <ul>
@@ -67,7 +66,7 @@ composer run dev
     <p>
         php-via runs in <strong>POOL_MODE</strong> (OpenSwoole's process model): a long-lived master process manages
         a manager and one or more worker processes. When <code>entr</code> detects a <code>.php</code> file change, it
-        sends <code>SIGUSR1</code> to the master. The master signals the manager, which gracefully rotates the worker:
+        sends <code>SIGUSR1</code> to the master. The master signals the manager, which replaces the worker:
     </p>
     <ol>
         <li>The current worker finishes its in-flight requests.</li>
@@ -83,7 +82,7 @@ composer run dev
         If a class is loaded during master startup, all forked workers inherit that old definition: USR1 makes no difference.
     </p>
     <p>
-        The solution is a <strong>thin <code>app.php</code></strong>: the entry script only sets up configuration,
+        So keep <strong><code>app.php</code> thin</strong>: the entry script only sets up configuration,
         middleware, and routes that don't reference app-layer classes. Everything else (example classes, route handlers,
         and the sitemap) lives in <code>routes.php</code>, which is loaded via <code>onWorkerStart()</code> and therefore
         runs inside the worker, not master:
@@ -113,7 +112,7 @@ CounterExample::register($app);
 ChatExample::register($app);
     {% endverbatim %}{% endcode %}
 
-    <h3 id="what-reloads">What gets reloaded vs. what doesn't</h3>
+    <h3 id="what-reloads">Which changes need a reload</h3>
     <table>
         <thead><tr><th>Change</th><th>Reload needed?</th><th>How</th></tr></thead>
         <tbody>
@@ -127,7 +126,7 @@ ChatExample::register($app);
         </tbody>
     </table>
 
-    <h3 id="opcache">OPcache note</h3>
+    <h3 id="opcache">OPcache</h3>
     <p>
         For hot reload to pick up changed files, OPcache must revalidate timestamps.
         In most dev setups this is the default (<code>opcache.validate_timestamps=1</code>).
@@ -141,11 +140,11 @@ opcache.revalidate_freq = 0   ; check every request (0 = always)
 
     <h2 id="templates">Twig template changes</h2>
     <p>
-        Twig templates need <code>twig/twig</code> (<code>composer require twig/twig</code>); php-via no longer installs it.
+        Twig templates need <code>twig/twig</code> (<code>composer require twig/twig</code>); php-via does not install it.
         Twig compiles each template into a PHP class and stores it in memory for the worker's lifetime.
         Editing a <code>.twig</code> file triggers <code>entr</code> → USR1 → a fresh worker, which starts
         with an empty template cache and an empty ViewCache, which holds the shared renders of views with
-        <code>shareRender: true</code>. No browser action needed beyond the automatic reload.
+        <code>shareRender: true</code>. You do nothing in the browser.
     </p>
 
     <h2 id="css">CSS changes</h2>
@@ -206,9 +205,9 @@ it('counts clicks', function (): void {
         TestApp runs one worker and renders broadcasts at once, without the broadcast tick.
     </p>
 
-    <h2 id="your-project">Using this pattern in your project</h2>
+    <h2 id="your-project">Hot reload in your own project</h2>
     <p>
-        Copy the thin bootstrap pattern into your own app. The key rules:
+        To use the thin bootstrap pattern in your own app:
     </p>
     <ul>
         <li><code>app.php</code> must not <code>use</code> or instantiate any class you want to hot-reload.</li>

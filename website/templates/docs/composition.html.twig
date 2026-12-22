@@ -4,8 +4,7 @@
 <article>
     <h1>Composition</h1>
     <p>
-        The composition API lets you define reactive pages and components as plain PHP classes annotated
-        with attributes, instead of writing closure-based setup code. php-via turns each class into the same
+        With the composition API you write pages and components as PHP classes with attributes. php-via turns each class into the same
         page handler or component closure you would write by hand, so both styles mix on one page.
     </p>
     <p>
@@ -150,8 +149,8 @@ public string $note = '';
         The property is read before the action and written back after, so two workers running
         <code>++$this-&gt;votes</code> together would both write back the same result. With
         <code>atomic: true</code> the action's net change goes through <code>Signal::increment()</code>
-        instead. The catch: assignment becomes an adjustment, so <code>$this-&gt;votes = 0</code> subtracts
-        the current value rather than resetting it. To set a value, use
+        instead. Assignment then becomes an adjustment, so <code>$this-&gt;votes = 0</code> subtracts
+        the current value. To set a value, use
         <code>$ctx-&gt;getSignal('votes')-&gt;setValue(0)</code>. Integer properties only.
     </p>
     {% code 'php' %}{% verbatim %}
@@ -180,8 +179,7 @@ public function increment(Context $ctx): void {
 }
     {% endverbatim %}{% endcode %}
     <p>
-        Plain <code>static</code> class properties also work without any attribute: the framework
-        ignores them. They are process-global (shared across every instance and tab on the worker). After
+        <code>static</code> class properties work without an attribute, and php-via ignores them. They are process-global (shared across every instance and tab on the worker). After
         changing static data in an action, broadcast the scope whose tabs show it, as below.
     </p>
 
@@ -340,7 +338,7 @@ $app->mount(BlogPost::class, '/blog/{slug}');
 
     <h2 id="templates">Twig templates</h2>
     <p>
-        Composition classes produce exactly the same named signals and actions as the closure API.
+        Composition classes produce the same named signals and actions as the closure API.
         Template syntax is identical: <code>&#123;&#123; count.ref &#125;&#125;</code>, <code>&#123;&#123; increment.url &#125;&#125;</code>,
         <code>&#123;&#123; bind(step) &#125;&#125;</code>. No template changes are needed when converting a
         closure-based page to a class.

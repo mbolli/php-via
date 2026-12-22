@@ -4,22 +4,22 @@
 <article>
     <h1>Multi-node Broker</h1>
     <p>
-        By default php-via keeps all state in a single worker process. That's correct for most deployments:
-        OpenSwoole handles thousands of concurrent SSE connections comfortably in one worker.
+        By default php-via keeps all state in a single worker process, which handles thousands of concurrent
+        SSE connections and is enough for most deployments.
         When you need multiple workers on the same machine (CPU parallelism) or multiple servers,
-        a <strong>broker</strong> fans out <code>broadcast()</code> calls so every worker can react
-        to changes that happened on any other worker.
+        a <strong>broker</strong> fans out <code>broadcast()</code> calls so a change
+        on one worker reaches the tabs on every other.
     </p>
     <p>
         The broker carries broadcasts only. Passing an action or a download to the worker that holds the tab
         goes through OpenSwoole's worker pipe, whichever broker is set, and it stays within one server.
     </p>
 
-    <h2 id="when-you-need-it">When do you need a broker?</h2>
+    <h2 id="when-you-need-it">Which setup needs which broker</h2>
 
     <table>
         <thead>
-            <tr><th>Scenario</th><th>Broker</th><th>External dep?</th></tr>
+            <tr><th>Scenario</th><th>Broker</th><th>External dependency</th></tr>
         </thead>
         <tbody>
             <tr><td>Single worker (default)</td><td><code>InMemoryBroker</code>, without a <code>withBroker()</code> call</td><td>None</td></tr>
@@ -28,7 +28,7 @@
         </tbody>
     </table>
     <p>
-        TAB scope is always fully isolated per-connection: no broker ever carries TAB broadcasts.
+        A TAB scope belongs to one tab, so no broker carries TAB broadcasts.
     </p>
     <p>
         A worker publishes a scope at most once per broadcast flush, however often it was broadcast in between,
@@ -51,9 +51,9 @@ $config = (new Config())->withBroker(new InMemoryBroker());
 
     <h2 id="swoolebbroker">SwooleBroker (default with several workers)</h2>
     <p>
-        Uses OpenSwoole's built-in inter-worker pipe (<code>Server::sendMessage</code> /
+        <code>SwooleBroker</code> uses OpenSwoole's inter-worker pipe (<code>Server::sendMessage</code> /
         <code>onPipeMessage</code>) to fan out scope invalidations across all worker processes on
-        the same machine. <strong>No external infrastructure required.</strong> With
+        the same machine. It needs no external service. With
         <code>withWorkerNum()</code> above 1 and no <code>withBroker()</code> call, php-via uses it by itself.
         GlobalState is backed by <code>OpenSwoole\Table</code>, shared memory that is
         allocated in the master process and mmap'd into every worker on fork.
@@ -70,8 +70,7 @@ $config = (new Config())
     ->withBroker(new SwooleBroker());
 {% endverbatim %}{% endcode %}
     <p>
-        <strong>No sticky routing needed.</strong> Every worker sits behind the same port, so a load balancer
-        cannot pick one anyway. A tab lives on the worker that holds its stream, and an action or a download
+        Every worker sits behind the same port, so there is no sticky routing to set up. A tab lives on the worker that holds its stream, and an action or a download
         that lands on another worker is passed there. Scoped signal values, GlobalState, session data and the
         client list are shared; PHP statics stay per worker, and server-owned TAB signals start over when a
         tab's stream reconnects after the worker that held it stopped. See
@@ -79,7 +78,7 @@ $config = (new Config())
         atomic update methods.
     </p>
     <p>
-        <strong>Limits (configurable).</strong> <code>GlobalState</code> is backed by an
+        <strong>Limits.</strong> <code>GlobalState</code> is backed by an
         <code>OpenSwoole\Table</code> with a fixed capacity allocated at startup:
         1&nbsp;024 keys × 32&nbsp;KB per value by default, keys up to 63 characters. Increase with
         <code>Config::withGlobalStateTableSize(int $maxRows, int $maxValueBytes)</code>. The row count is a
@@ -89,7 +88,7 @@ $config = (new Config())
 
     <h2 id="redisbroker">RedisBroker</h2>
     <p>
-        Uses Redis pub/sub to relay scope invalidations across nodes. Requires the
+        <code>RedisBroker</code> relays scope invalidations between nodes over Redis pub/sub. It requires the
         <code>ext-redis</code> PHP extension and the coroutine hook for its connection:
         <code>SWOOLE_HOOK_TCP</code>, <code>SWOOLE_HOOK_TLS</code> with <code>tls: true</code>, or
         <code>SWOOLE_HOOK_UNIX</code> for a socket path. php-via's default <code>hook_flags</code> include
@@ -153,8 +152,8 @@ $config->withBroker(new RedisBroker(
 
     <h3 id="redis-channel">Custom channel</h3>
     <p>
-        If multiple apps share the same Redis instance, give each app a distinct channel so their
-        broadcast traffic doesn't cross-contaminate:
+        If multiple apps share the same Redis instance, give each app a distinct channel so they do
+        not receive each other's broadcasts:
     </p>
     {% code 'php' %}{% verbatim %}
 $config->withBroker(new RedisBroker(channel: 'myapp:broadcast'));
@@ -175,9 +174,8 @@ new RedisBroker(
 
     <h2 id="natsbroker">NatsBroker</h2>
     <p>
-        Uses a raw OpenSwoole coroutine TCP socket with the minimal NATS protocol: no extra PHP
-        extension required beyond OpenSwoole itself. Good choice for containerised deployments where
-        NATS already runs for other services.
+        <code>NatsBroker</code> speaks the NATS protocol over an OpenSwoole coroutine TCP socket, so it needs
+        no PHP extension besides OpenSwoole. It suits deployments where NATS already runs for other services.
     </p>
     <h3 id="nats-basic">Basic setup</h3>
     {% code 'php' %}{% verbatim %}
@@ -226,7 +224,7 @@ new NatsBroker(
 )
 {% endverbatim %}{% endcode %}
 
-    <h2 id="error-handling">Error observability</h2>
+    <h2 id="error-handling">Broker errors</h2>
     <p>
         Both Redis and NATS brokers reconnect automatically with exponential backoff (1 s → 30 s cap).
         Register an error handler to receive a <code>\Throwable</code> on every connection drop:
@@ -247,8 +245,8 @@ $config->onBrokerError(function (\Throwable $e): void {
 
     <h2 id="health-endpoint">Health endpoint</h2>
     <p>
-        Every php-via server exposes <code>GET /_health</code>, no configuration needed, no devMode
-        gate. Use it with your load balancer, Kubernetes liveness probes, or uptime monitors:
+        Every php-via server answers <code>GET /_health</code>, without configuration and also outside dev
+        mode. Use it for a load balancer, a Kubernetes readiness probe or an uptime monitor:
     </p>
     {% code 'bash' %}{% verbatim %}
 curl https://myapp.example.com/_health
@@ -307,8 +305,8 @@ reverse_proxy node1:3000 node2:3000 {
         </tbody>
     </table>
     <p>
-        Plan your Redis/NATS <code>maxclients</code> / connection limits accordingly.
-        With <code>withWorkerNum(N)</code>, multiply the per-worker count by N.
+        With <code>withWorkerNum(N)</code>, a server opens N times that many. Set the connection limit of Redis
+        (<code>maxclients</code>) or NATS above the total of all servers.
     </p>
 
     <h2 id="next-steps">Next steps</h2>

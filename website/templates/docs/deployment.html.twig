@@ -5,7 +5,7 @@
     <h1>Deployment</h1>
     <p>
         php-via runs as a long-lived <a href="https://openswoole.com/" target="_blank" rel="noopener">OpenSwoole</a> server process.
-        Unlike traditional PHP-FPM setups, the process stays running: all state lives in memory.
+        The process stays running between requests and keeps all state in memory.
         This page covers the service, the reverse proxy, several workers, static files, coroutine hooks
         and security settings.
     </p>
@@ -173,8 +173,8 @@ $config = (new Config())
     <h3 id="brotli-prod">Prod mode: Caddy holds certs, php-via compresses</h3>
     <p>
         Use <code>withH2c()</code> so OpenSwoole speaks HTTP/2 cleartext (h2c) on the internal port
-        while Caddy terminates TLS externally. You must disable Caddy's own <code>encode</code>
-        directive. Otherwise Caddy would double-compress what php-via already compressed.
+        while Caddy terminates TLS externally. Leave Caddy's own <code>encode</code>
+        directive out, since php-via compresses the responses.
     </p>
     {% code 'caddy' %}{% verbatim %}
 myapp.example.com {
@@ -200,7 +200,7 @@ $config = (new Config())
     </ul>
 
     <h2 id="production-config">Production config</h2>
-    <p>Tune php-via for production in your <code>app.php</code>:</p>
+    <p>A production Config in <code>app.php</code>:</p>
     {% code 'php' %}{% verbatim %}
 $config = (new Config())
     ->withHost('127.0.0.1')    // bind locally, let Caddy handle external
@@ -231,39 +231,36 @@ opcache.jit=tracing                 ; safe with OpenSwoole; omit if no CPU-bound
 opcache.jit_buffer_size=32M
     {% endverbatim %}{% endcode %}
 
-    <h3 id="opcache-findings">Key findings</h3>
+    <h3 id="opcache-findings">Measured effect of OPcache and JIT</h3>
     <p class="note">
-        Results below are from a synthetic benchmark on a single WSL2 host (PHP 8.4.20, OpenSwoole 25.2.0).
-        Absolute numbers vary by hardware. Treat deltas as directional guidance, not guarantees.
+        From a synthetic benchmark on one WSL2 host with PHP 8.4.20 and OpenSwoole 25.2.0. Other hardware and
+        versions give other numbers.
     </p>
     <ul>
         <li>
-            <strong>JIT tracing gives ~7.9× speedup on CPU-bound actions</strong> (tight loops, float
+            <strong>JIT tracing made CPU-bound actions about 7.9 times as fast</strong> (tight loops, float
             arithmetic, template rendering). A Mandelbrot workload went from 349 req/s (no OPcache) to
             2,744 req/s with <code>jit=tracing</code>.
         </li>
         <li>
-            <strong>OPcache alone doubles CPU throughput</strong> without JIT. Enabling OPcache only
-            still gives roughly +120% on computation-heavy actions, with no JIT risk.
+            <strong>OPcache without JIT more than doubled CPU throughput</strong>, by roughly 120% on
+            computation-heavy actions.
         </li>
         <li>
-            <strong>IO-bound workloads are unaffected.</strong> If your actions mostly wait on database
-            queries, external APIs, or file IO, OPcache and JIT add &lt;10%. Invest in connection
-            pooling instead.
+            <strong>IO-bound actions gain less than 10%.</strong> For actions that mostly wait on database
+            queries, external APIs or file IO, connection pooling helps more.
         </li>
         <li>
-            <strong>SQLite-bound actions see modest JIT gains (+3 to 8%).</strong> Synchronous SQLite
-            calls are blocking C-extension calls: the coroutine scheduler cannot yield during them,
-            so 100 concurrent coroutines still serialize on SQLite regardless of JIT profile.
-            Reduce query count with in-process caching (e.g. caching per-server-lifetime results
-            that only change on writes) rather than relying on JIT to compensate.
+            <strong>SQLite-bound actions gain 3 to 8% from JIT.</strong> SQLite calls block the worker, so 100
+            concurrent coroutines run their queries one after the other whatever the JIT setting. Fewer queries
+            help more: cache results that only change on writes in the process.
         </li>
         <li>
             <strong>Never use <code>opcache.jit=function</code> with OpenSwoole.</strong> Function-mode
             JIT compiles <code>usleep()</code> / <code>sleep()</code> as regular blocking calls, bypassing
             OpenSwoole's sleep hook (<code>SWOOLE_HOOK_SLEEP</code>, see <a href="#hooks">Coroutine hooks</a>). This turns a non-blocking 2 ms
             yield into a thread-blocking sleep and reduces IO concurrency by ~89%.
-            Use <code>jit=tracing</code> instead: it does not have this regression.
+            <code>jit=tracing</code> keeps the hook working.
         </li>
     </ul>
 
@@ -454,8 +451,8 @@ $config->withAllowMissingOrigin();
         <code>Origin: null</code>, which is denied; the SSE disconnect then schedules the cleanup instead.
     </p>
     <p>
-        Note: <code>GET /_action/…</code> always returns <strong>405 Method Not Allowed</strong>
-        regardless of this setting (see <a href="/docs/actions#url">Actions → URL</a> for details).
+        <code>GET /_action/…</code> returns <strong>405 Method Not Allowed</strong> whatever this setting says
+        (see <a href="/docs/actions#url">Actions → URL</a>).
     </p>
 
     <h3 id="security-cookie">Secure cookie</h3>
@@ -483,7 +480,7 @@ $config->withSecureCookie(true);
         A browser judges a cookie's same-site status against the <em>top-level</em> page, so the
         default <code>SameSite=Lax</code> session cookie is withheld when your app runs inside an
         <code>&lt;iframe&gt;</code> on a different origin. The live SSE stream is gated on that cookie,
-        so the connection never attaches. <code>withEmbeddable()</code> fixes this in one call:
+        so the connection never attaches. <code>withEmbeddable()</code> changes the cookie so that it does:
     </p>
     {% code 'php' %}{% verbatim %}
 $config->withEmbeddable('https://parent.example');   // origins allowed to frame you (optional)
@@ -492,13 +489,12 @@ $config->withEmbeddable('https://parent.example');   // origins allowed to frame
         survives third-party-cookie phase-out) and, when you pass one or more origins, emits
         <code>Content-Security-Policy: frame-ancestors</code> on page responses to restrict who may
         frame the app. It implies <code>withSecureCookie(true)</code> and <strong>requires HTTPS</strong>
-        (<code>withCertificate()</code>) or h2c (<code>withH2c()</code>). <code>start()</code> hard-errors
+        (<code>withCertificate()</code>) or h2c (<code>withH2c()</code>). <code>start()</code> throws
         otherwise, because a <code>SameSite=None</code> cookie without <code>Secure</code> is dropped.</p>
     <p>
         <code>frame-ancestors</code> (who may <em>frame</em> you) is unrelated to
         <code>withTrustedOrigins()</code> (which allowlists the action POST <code>Origin</code>, always
-        your app's own origin). Do not conflate them: an embedded action POST still passes the CSRF
-        check unchanged.
+        your app's own origin). An embedded action POST passes the CSRF check without further settings.
     </p>
 
     <h3 id="csp">Content Security Policy</h3>
@@ -573,7 +569,7 @@ $app->middleware(new CspNonce());
         and <code>/_traces</code> for other visitors in the proxy. See <a href="/docs/dev-bar">Dev Bar</a>.
     </p>
 
-    <h3 id="security-checklist">Quick checklist</h3>
+    <h3 id="security-checklist">Security checklist</h3>
     <ul>
         <li>Set <code>withTrustedOrigins([…])</code> to your production domain(s).</li>
         <li>Set <code>withSecureCookie(true)</code> when serving over HTTPS.</li>
@@ -619,15 +615,15 @@ kill -USR1 $(cat /run/myapp.pid)
 
     <h2 id="multiple-instances">Multi-worker scaling</h2>
     <p>
-        php-via defaults to a single worker process. That's the right choice for most deployments:
-        a single worker handles thousands of concurrent SSE connections without context-switch overhead.
+        php-via runs a single worker process by default, which handles thousands of concurrent SSE connections
+        and is enough for most deployments.
         Use multiple workers when you have <strong>CPU-bound actions</strong> (computation, rendering)
         and need parallelism on a multi-core machine.
     </p>
 
     <h3 id="same-machine">Same machine: <code>withWorkerNum()</code></h3>
     <p>
-        One php-via process with several OpenSwoole workers. No external infrastructure, and no sticky
+        One php-via process runs several OpenSwoole workers, without an external service and without sticky
         routing: the load balancer sees one port and OpenSwoole picks the worker for each connection.
         Without <code>withBroker()</code>, <a href="/docs/broker#swoolebbroker">SwooleBroker</a> carries broadcasts
         between the workers.
@@ -829,10 +825,10 @@ myapp.example.com {
 
     <h3 id="multi-server">Multiple servers: RedisBroker / NatsBroker</h3>
     <p>
-        For deployments across multiple machines or containers, use
+        Across several machines or containers,
         <a href="/docs/broker#redisbroker">RedisBroker</a> or
-        <a href="/docs/broker#natsbroker">NatsBroker</a>. These carry scope invalidations over
-        the network so every server reacts to changes on any other server.
+        <a href="/docs/broker#natsbroker">NatsBroker</a> carries scope invalidations over
+        the network, so a broadcast on one server reaches the tabs on all of them.
         The shared memory above is per machine, so contexts, scoped signal values and GlobalState are not
         shared between servers: route each browser session to one server with cookie-sticky load balancing.
     </p>
@@ -994,7 +990,7 @@ brotli --best public/js/app.js    # writes public/js/app.js.br; rerun after each
         16&nbsp;MiB of results for the other workers and needs about 50&nbsp;MB more while it compresses. A file
         over 8&nbsp;MiB, or one whose Brotli form exceeds 2&nbsp;MiB, goes out uncompressed unless it has a sidecar,
         and a sidecar over 2&nbsp;MiB goes out with <code>sendfile()</code>. With the website's own files a server
-        uses about as much memory as before; with three large libraries added (2.3&nbsp;MB, 1.7&nbsp;MB and
+        uses about as much memory as without static compression; with three large libraries added (2.3&nbsp;MB, 1.7&nbsp;MB and
         546&nbsp;KB) it uses about 15&nbsp;MB more in all, for the helper and the forms compressed at start.
     </p>
     <p>

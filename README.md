@@ -21,7 +21,7 @@ Real-time reactive web framework for PHP. Server-side reactive UIs with zero Jav
 - **No build step**: no transpilation, no bundling, no node_modules
 - **Real-time by default**: every page gets a live SSE connection
 - **Scoped state**: TAB, ROUTE, SESSION, GLOBAL, and custom scopes control who shares what
-- **Single SSE stream**: extremely efficient with Brotli compression
+- **Single SSE stream per tab**: compressed as a whole with Brotli, so markup that repeats costs a few bytes
 - **[Web components](https://via.zweiundeins.gmbh/docs/web-components)**: Rocket and [Starbase](https://starbase.zweiundeins.gmbh) components bound to your signals, with an opt-in Datastar build
 
 ## Requirements

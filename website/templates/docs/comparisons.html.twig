@@ -20,10 +20,10 @@
     <p>
         Livewire and Inertia make a <em>new</em> HTTP request when something changes, and htmx does
         the same unless you wire up its SSE extension. php-via, like LiveView, keeps one connection open
-        per tab and pushes the changed fragment down it, not full re-renders or state trees.
+        per tab and pushes updates down it.
         With <code>withBrotli()</code> the stream is compressed as a whole, so a patch that repeats
         earlier markup costs a few bytes: the Game of Life frames compress about 30:1 at the default
-        level. On slow or metered connections (mobile, satellite) that gap is significant.
+        level.
     </p>
     <p>
         The trade-off is a persistent OpenSwoole process instead of stateless PHP-FPM, and server
@@ -31,7 +31,7 @@
         default level 2, or about 0.6 MB at level 1.
     </p>
     <p>
-        <a href="/docs/design#bandwidth">Full explanation in Design decisions →</a>
+        <a href="/docs/design#bandwidth">Design decisions</a> has the figures and the reasons.
     </p>
 
     <h2 id="vs-livewire">vs Livewire</h2>
@@ -52,8 +52,8 @@
 
     <h2 id="vs-htmx">vs htmx + Alpine</h2>
     <p>
-        htmx + Alpine is not a framework but a composition of two libraries. It works with any PHP
-        backend and lets you stay on PHP-FPM.
+        htmx and Alpine are two libraries that are often used together. They work with any PHP backend and
+        let you stay on PHP-FPM.
     </p>
     <p>
         <strong>Choose htmx + Alpine when:</strong> you want to add interactivity incrementally to an
@@ -73,7 +73,7 @@
     </p>
     <p>
         <strong>Choose Inertia when:</strong> your team already knows React/Vue/Svelte, you want
-        SPA-style navigation with a PHP backend, or you need the full power of a JS component ecosystem.
+        SPA-style navigation with a PHP backend, or you need a JS component ecosystem.
     </p>
     <p>
         <strong>Choose php-via when:</strong> you want to stay in PHP entirely and push DOM patches
@@ -83,25 +83,24 @@
     <h2 id="vs-liveview">vs Phoenix LiveView</h2>
     <p>
         <a href="https://hexdocs.pm/phoenix_live_view" target="_blank" rel="noopener">Phoenix LiveView</a>
-        is the clearest inspiration for php-via's architecture: persistent server-side state over a live
+        is the main inspiration for php-via's architecture: persistent server-side state over a live
         connection, with DOM diffing pushed to the client.
     </p>
     <p>
         <strong>Choose LiveView when:</strong> you work in Elixir, need the fault tolerance and
-        distributed capabilities of the BEAM VM, or require production-grade multi-server deployment
-        with PubSub baked in.
+        distributed capabilities of the BEAM VM, or deploy to several servers and want PubSub
+        built in.
     </p>
     <p>
         <strong>Choose php-via when:</strong> you work in PHP. The scope system (<code>Scope::ROUTE</code>,
-        <code>Scope::SESSION</code>, <code>Scope::GLOBAL</code>) intentionally mirrors LiveView's
-        PubSub model with a simpler declarative API.
+        <code>Scope::SESSION</code>, <code>Scope::GLOBAL</code>) mirrors LiveView's
+        PubSub model: you declare a scope on a signal, and php-via subscribes the tabs.
     </p>
 
     <h2 id="datastar-ecosystem">The Datastar ecosystem</h2>
     <p>
-        <a href="https://data-star.dev/" target="_blank" rel="noopener">Datastar</a> is the underlying
-        SSE + DOM-morphing library that php-via builds on top of. Several other frameworks in other
-        languages use the same protocol:
+        <a href="https://data-star.dev/" target="_blank" rel="noopener">Datastar</a> is the SSE and
+        DOM-morphing library php-via builds on. Frameworks in other languages use the same protocol:
     </p>
     <ul>
         <li>
@@ -111,20 +110,15 @@
         </li>
         <li>
             <strong><a href="https://stario.dev" target="_blank" rel="noopener">Stario</a></strong> (Python 3.14+):
-            a stateless async handler framework with rich HTTP primitives (cookies, redirects,
+            a stateless async handler framework with HTTP primitives (cookies, redirects,
             compression), full HTTP method routing, and request tracing. The better choice if
             you're working in Python or need fine-grained HTTP control.
         </li>
     </ul>
-    <p>
-        These are different languages targeting different teams. Comparing php-via to Datapages or
-        Stario is less useful than comparing it to Livewire: you don't switch languages because of
-        a framework comparison.
-    </p>
 
     <h2 id="next-steps">Next steps</h2>
     <ul>
-        <li><a href="/docs/scopes">Scopes</a>: the state scoping model that differentiates php-via</li>
+        <li><a href="/docs/scopes">Scopes</a>: who shares state and receives broadcasts</li>
         <li><a href="/docs/components">Components</a>: sub-contexts with isolated state</li>
         <li><a href="/docs/api">API Reference</a>: complete method signatures</li>
     </ul>

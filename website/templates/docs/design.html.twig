@@ -4,92 +4,71 @@
 <article>
     <h1>Design decisions</h1>
     <p>
-        php-via makes three architectural bets that differentiate it from every alternative in the PHP ecosystem.
-        They're constraints as much as features: each one closes off certain use cases while enabling others.
-        This page explains the reasoning.
+        Three decisions shape php-via: one compressed SSE stream per tab, state on the server, and scopes that
+        decide who shares it. Each one rules out some use cases, and this page gives the reasons and the costs.
     </p>
 
-    <h2 id="bandwidth">One connection. Brotli dictionary. Near-zero incremental bytes.</h2>
+    <h2 id="bandwidth">One compressed SSE stream per tab</h2>
     <p>
-        Every request/response framework (Livewire, htmx, Inertia) works by making <em>new</em> HTTP
-        requests when something changes. Each round-trip pays the full cost: TCP connection (or reuse
-        overhead), TLS resumption, HTTP headers, and a compressor that starts from a cold dictionary.
-        Even with HTTP/2 and keep-alive, each response is independently compressed.
+        Request/response frameworks (Livewire, htmx, Inertia) make a <em>new</em> HTTP request when something
+        changes. Each round-trip carries HTTP headers and a response that is compressed on its own, with a
+        compressor that starts from an empty dictionary, also over HTTP/2 and keep-alive.
     </p>
     <p>
-        php-via opens a <strong>single SSE connection per client and keeps it open for the entire page session</strong>.
+        php-via opens a <strong>single SSE connection per tab and keeps it open while the page is open</strong>.
         <a href="https://data-star.dev/" target="_blank" rel="noopener">Datastar</a>, a small JS runtime,
-        receives incremental DOM patches down that stream and morphs the page: not full re-renders,
-        not JSON state trees, just the exact changed fragment. php-via applies
-        Brotli compression to the SSE stream natively (via <code>Config::withBrotli()</code>); the compressor operates on a sliding window over the
-        entire connection. Its dictionary grows richer over time: after a warm-up period, repeated
-        patterns (HTML structure, signal names, attribute values) are already in the dictionary.
+        receives HTML and signal patches down that stream and morphs the page. With
+        <code>Config::withBrotli()</code>, php-via compresses the stream as a whole: the compressor's window
+        covers what the connection already sent, so HTML structure, signal names and attribute values that
+        repeat cost a few bytes.
     </p>
     <p>
-        In practice this means <strong>100× compression ratios are achievable</strong> on high-frequency
-        updates. A counter increment or a single changed boolean, something that would be hundreds of
-        bytes in a fresh Livewire response, becomes single-digit bytes on the wire after the first
-        few dozen updates. (The dictionary resets on SSE reconnect or page navigation, so 100× is a
-        steady-state number, not a guaranteed minimum.)
+        On this website's home page, with 20 broadcasts per second, a tab receives 0.72&nbsp;KB per second at
+        the default level 2 and 24.30&nbsp;KB without Brotli (see
+        <a href="/docs/performance">Performance</a>). The dictionary starts empty again after an SSE reconnect
+        or a page navigation. The saving counts most on slow or metered connections and on pages that update
+        often: live feeds, collaborative dashboards, game boards, tickers.
     </p>
     <p>
-        This matters most on <strong>slow or metered connections</strong>: mobile data, low-bandwidth
-        regions, satellite. Where a Livewire app is paying per-click HTTP overhead, a php-via app is
-        paying it once at connect time and then sending near-zero bytes per update for the rest of the
-        page session. The difference compounds on high-frequency UIs: live feeds, collaborative
-        dashboards, game boards, tickers that update every second.
-    </p>
-    <p>
-        The tradeoff is real: a persistent OpenSwoole process is harder to operate than PHP-FPM.
-        The process must be managed as a long-running service, not a stateless CGI handler.
-        OpenSwoole coroutines are lightweight (~8KB each), so holding thousands of open connections is
-        cheap. The real scaling constraint is the single-process shared memory model, not RAM per
-        connection. For teams already running PHP-FPM infrastructure who don't need real-time push,
-        the operational shift may not be worth it.
+        The cost is operational. A persistent OpenSwoole process has to be managed as a long-running service and
+        is harder to operate than PHP-FPM, and every open tab takes server memory: 325 to 425&nbsp;KB at Brotli
+        level 2, 45 to 95&nbsp;KB without Brotli, and up to about 9&nbsp;MB for the encoder of a busy stream.
+        For a team that already runs PHP-FPM and does not need real-time push, the switch may not be worth it.
     </p>
 
-    <h2 id="server-truth">The server is the source of truth. Always.</h2>
+    <h2 id="server-truth">State on the server</h2>
     <p>
-        Most modern web frameworks treat the client as a peer: you send state to the browser, the
-        browser modifies it, you reconcile. React, Vue, Livewire with wire:model: all of these
-        involve a client-side copy of state that must be kept in sync with the server.
+        React, Vue and Livewire with <code>wire:model</code> keep a copy of the state in the browser that has to
+        be kept in sync with the server.
     </p>
     <p>
-        In php-via, <strong>the server owns the canonical value of every signal.</strong>
-        Datastar maintains a client-side store for display and two-way input binding, but it's a
-        transient cache, not the source of truth. When a user clicks a button or submits a form,
-        the action runs on the server, signals are mutated on the server, and the server pushes the
-        new DOM fragment. The client store is overwritten, not reconciled.
+        In php-via, <strong>the server holds the value of every signal</strong>. Datastar keeps a copy in the
+        browser for display and input binding and posts it with each action. A TAB signal takes the posted value,
+        a scoped signal only when it is declared <code>clientWritable: true</code> (see
+        <a href="/docs/signals#client-writes">Values the browser sends</a>). The action then runs on the server,
+        changes signals there, and the server pushes the new values and HTML.
     </p>
     <p>
-        This eliminates an entire class of bugs: stale reads, optimistic update rollbacks, and cache
-        invalidation. There is no hydration step at all: the server sends ready-to-display HTML
-        fragments, not serialized state that the client must rehydrate. When users share a scope
-        (e.g. <code>Scope::ROUTE</code>), they always see exactly what the server says they should
-        see, with no client-side reconciliation logic to reason about.
+        The server sends HTML that is ready to display, so there is no hydration step, and an update needs no
+        optimistic state in the browser that might have to be rolled back. Users who share a scope, such as
+        <code>Scope::ROUTE</code>, see the state the server holds for it.
     </p>
     <p>
-        The tradeoff: every interaction requires a server round-trip. Animations and gestures that need
-        sub-10ms response times are not a good fit. php-via is designed for UIs where correctness
-        matters more than perceived instantaneity: dashboards, collaborative tools, admin panels, data
-        entry, real-time feeds.
+        The cost is a server round-trip for every interaction, so animations and gestures that need a response
+        within 10&nbsp;ms are not a good fit. php-via suits dashboards, collaborative tools, admin panels, data
+        entry and real-time feeds.
     </p>
     <p>
         php-via is <strong>MPA-first</strong>: navigating between pages closes the SSE connection and
-        opens a new one. Each page gets its own context, signals, and Brotli dictionary. This keeps
-        the mental model simple (one page, one context) and the View Transition API can provide
-        SPA-like visual continuity between navigations without client-side routing.
+        opens a new one. Each page gets its own context, signals and Brotli dictionary. The View Transition API
+        can animate the navigation between pages without client-side routing.
     </p>
 
-    <h2 id="scope-over-pubsub">Declarative scope over hand-wired pub/sub.</h2>
+    <h2 id="scope-over-pubsub">Scopes for shared state and broadcasts</h2>
     <p>
-        Building a multiplayer feature in a traditional stack means choosing a pub/sub transport
-        (Redis, Pusher, Ably, a WebSocket server), defining channel names, subscribing and unsubscribing
-        in the client, and writing glue code to translate server events into DOM mutations. It's at
-        least four moving parts even for the simplest case.
-    </p>
-    <p>
-        php-via replaces all of that with the scope argument of a signal:
+        A multiplayer feature usually takes a pub/sub transport (Redis, Pusher, Ably, a WebSocket server),
+        channel names, subscribe and unsubscribe calls in the client, and code that turns server events into DOM
+        changes. In php-via, the scope argument of a signal covers all four:
     </p>
     {% code 'php' %}{% verbatim %}
 $count  = $c->signal(0, 'count', Scope::ROUTE);        // every tab on this route
@@ -98,27 +77,25 @@ $online = $c->signal(0, 'online', Scope::GLOBAL);      // every connected tab, e
 $topic  = $c->signal('', 'topic', 'room:lobby');       // a custom group you define
 {% endverbatim %}{% endcode %}
     <p>
-        Changing one argument changes who sees what. There's no channel subscription code in the browser,
-        no backend event bus to configure, no mapping between signal names and channel topics.
-        The framework infers the broadcast topology from the scope, handles subscribe/unsubscribe at
-        connect/disconnect time, and routes patches to the right clients automatically.
+        php-via derives from the scope which tabs a write reaches, subscribes and unsubscribes them as they
+        connect and disconnect, and sends each its patches.
     </p>
     <p>
-        The tradeoff is that the scope system uses in-process PHP arrays shared across OpenSwoole
-        coroutines, not an external store. With several workers on one machine, php-via uses
-        <a href="/docs/broker#swoolebbroker"><code>SwooleBroker</code></a> by itself (no external
-        dependencies: OpenSwoole inter-worker pipes and shared memory). For several servers you wire in a
-        <a href="/docs/broker">message broker</a> (<code>RedisBroker</code> or <code>NatsBroker</code>) so
-        <code>broadcast()</code> calls propagate scope invalidations across nodes. That is one line in your
-        config and no change to application code.
+        The cost is that shared state lives in the server's memory, not in an external store. One worker keeps
+        it in PHP arrays. Several workers on one machine share it through shared memory, and php-via uses
+        <a href="/docs/broker#swoolebbroker"><code>SwooleBroker</code></a> for their broadcasts by itself. For
+        several servers you configure a <a href="/docs/broker">message broker</a> (<code>RedisBroker</code> or
+        <code>NatsBroker</code>), which carries <code>broadcast()</code> calls between them. Scoped signal values
+        and GlobalState stay on each server, so
+        <a href="/docs/deployment#multi-server">route each browser session to one server</a>.
     </p>
 
     <h2 id="next-steps">Next steps</h2>
     <ul>
         <li><a href="/docs/scopes">Scopes</a>: the full scope API and custom scope patterns</li>
         <li><a href="/docs/broadcasting">Broadcasting</a>: pushing updates to groups of clients</li>
-        <li><a href="/docs/broker">Multi-node broker</a>: Redis and NATS brokers for horizontal scaling</li>
-        <li><a href="/docs/comparisons">Comparisons</a>: how php-via positions against Livewire, htmx, Inertia, LiveView</li>
+        <li><a href="/docs/broker">Multi-node broker</a>: Redis and NATS brokers for several servers</li>
+        <li><a href="/docs/comparisons">Comparisons</a>: php-via next to Livewire, htmx, Inertia and LiveView</li>
         <li><a href="/docs/deployment">Deployment</a>: running OpenSwoole with native Brotli or behind a Caddy proxy</li>
     </ul>
 </article>
