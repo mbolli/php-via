@@ -146,7 +146,7 @@ example.com {
     <p>
         Each SSE stream holds its own Brotli encoder, which grows with the traffic it carries and never
         shrinks. At the default level 2 a busy stream settles at about 9&nbsp;MB, so 2&nbsp;000 busy
-        connections need about 17&nbsp;GB; an idle stream stays near 7&nbsp;KB. Level 1 uses about
+        connections need about 17&nbsp;GB; an idle stream holds about 0.3&nbsp;MB, and 0.02&nbsp;MB at level 1. Level 1 uses about
         570&nbsp;KB per busy stream, for more bytes on the wire: about 42% more for large frames such as a
         live game board, and about 12 times as many for small updates that repeat earlier markup.
         Set it with <code>withBrotli(dynamicLevel: 1)</code>. Measurements are in <code>PERFORMANCE.md</code>.
@@ -324,6 +324,25 @@ opcache.jit_buffer_size=32M
         A hooked connection belongs to one coroutine at a time. When two coroutines use the same PDO or Redis
         connection at once, OpenSwoole stops the worker with a "bound to another coroutine" error, so give each
         coroutine its own connection or take one from a pool.
+    </p>
+
+    <h3 id="cpu-work">CPU work in a child process</h3>
+    <p>
+        A report, an image or a large export keeps the CPU busy, and no hook makes that suspend. Run it in a
+        process of its own: the action waits for the result, and the worker goes on serving its other tabs.
+    </p>
+    {% code 'php' %}{% verbatim %}
+use OpenSwoole\Coroutine\System;
+
+$c->action(function () use ($total): void {
+    $run = System::exec('php ' . escapeshellarg(__DIR__ . '/bin/report.php'));
+    $total->setValue(trim($run['output']));
+}, 'report');
+    {% endverbatim %}{% endcode %}
+    <p>
+        With four visitors asking for 200&nbsp;ms of CPU work every second, 64% of the other visitors' clicks took
+        over 100&nbsp;ms when the action did the work itself, and none when a child process did. Pass every argument
+        that comes from a visitor through <code>escapeshellarg()</code>, and limit how many run at once.
     </p>
 
     <h3 id="hooks-bugs">OpenSwoole 26.2 bugs and workarounds</h3>

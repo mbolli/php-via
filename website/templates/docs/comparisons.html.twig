@@ -34,6 +34,54 @@
         <a href="/docs/design#bandwidth">Design decisions</a> has the figures and the reasons.
     </p>
 
+    <h2 id="benchmark">Benchmark against Slim, Symfony, Laravel and Livewire</h2>
+    <p>
+        The same small app in each framework, on two cores of an Intel i5-13500, measured on
+        22&nbsp;December&nbsp;2026 with php-via 0.15.0. Every app stays in memory on two OpenSwoole
+        workers, with Octane for Laravel and Livewire.
+    </p>
+    <table>
+        <thead>
+            <tr><th></th><th>CPU per page view</th><th>CPU per click</th><th>Memory, 2,000 idle tabs</th><th>Clicks over 100&nbsp;ms while others compute</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>php-via</td><td>0.26&nbsp;ms</td><td>0.04&nbsp;ms</td><td>879&nbsp;MB</td><td>64%</td></tr>
+            <tr><td>Slim</td><td>0.20&nbsp;ms</td><td>0.04&nbsp;ms</td><td>29&nbsp;MB</td><td>46%</td></tr>
+            <tr><td>Symfony</td><td>0.36&nbsp;ms</td><td>0.17&nbsp;ms</td><td>36&nbsp;MB</td><td>42%</td></tr>
+            <tr><td>Laravel</td><td>1.04&nbsp;ms</td><td>0.83&nbsp;ms</td><td>133&nbsp;MB</td><td>57%</td></tr>
+            <tr><td>Laravel with Livewire</td><td>2.09&nbsp;ms</td><td>1.62&nbsp;ms</td><td>162&nbsp;MB</td><td>52%</td></tr>
+        </tbody>
+    </table>
+    <p>
+        php-via keeps a context, a stream and a Brotli encoder for every open tab, and the others keep nothing. With
+        <code>withBrotli(dynamicLevel: 1)</code> the 2,000 tabs take 251&nbsp;MB. In the last column, four visitors
+        each ask for 200&nbsp;ms of CPU work every second. On PHP-FPM with eight children no click took that long in any
+        framework, and in php-via none does when the work runs
+        <a href="/docs/deployment#cpu-work">in a child process</a>, which the other frameworks can do too.
+    </p>
+    <p>
+        For live updates, 300 tabs watch a board of 400 cells while visitors change 20 cells a second. Polling at
+        that rate needs several times the CPU of pushing:
+    </p>
+    <table>
+        <thead>
+            <tr><th></th><th>CPU, 100% is one core</th><th>Median delay</th><th>KB per tab and second</th><th>Memory</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>Symfony with a Mercure hub</td><td>12.5%</td><td>2&nbsp;ms</td><td>1.60</td><td>115&nbsp;MB</td></tr>
+            <tr><td>php-via</td><td>15.2%</td><td>4&nbsp;ms</td><td>0.99</td><td>194&nbsp;MB</td></tr>
+            <tr><td>Slim, polling every 50&nbsp;ms</td><td>72%</td><td>26&nbsp;ms</td><td>9.45</td><td>31&nbsp;MB</td></tr>
+            <tr><td>Symfony, polling every 50&nbsp;ms</td><td>105%</td><td>37&nbsp;ms</td><td>10.43</td><td>37&nbsp;MB</td></tr>
+        </tbody>
+    </table>
+    <p>
+        Polling once a second costs Slim 5% and Symfony 7%, and their tabs then run half a second behind. The
+        <a href="https://github.com/mbolli/php-via/blob/master/bench/frameworks/RESULTS.md" target="_blank" rel="noopener">full results</a>
+        include PHP-FPM, and
+        <a href="https://github.com/mbolli/php-via/tree/master/bench/frameworks" target="_blank" rel="noopener">the benchmark</a>
+        runs with one command.
+    </p>
+
     <h2 id="vs-livewire">vs Livewire</h2>
     <p>
         <a href="https://livewire.laravel.com" target="_blank" rel="noopener">Livewire</a> is the most direct PHP alternative.

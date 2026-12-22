@@ -112,7 +112,9 @@ Every visitor opens the page and leaves it open. Nothing changes.
 | Plain PHP, Slim, Symfony, Laravel and Livewire, FPM | 38 to 71 MB | up to 1 KB |
 
 The others forget a visitor once the page is sent, apart from a session file. php-via holds a context, a stream and a
-Brotli encoder for each, and the encoder is 340 of the 403 KB. Its CPU with 2,000 idle tabs was 1.2% of a core; this scenario ran on slower E-cores.
+Brotli encoder for each, and the encoder is 340 of the 403 KB. With
+`withBrotli(dynamicLevel: 1)` a tab holds 82 KB (two rounds), and the busy board above then takes 14.2% CPU and 7.1 KB
+per tab and second. The CPU with 2,000 idle tabs was 1.2% of a core; this scenario ran on slower E-cores.
 
 ## Clicking while others keep the CPU busy
 
@@ -143,6 +145,8 @@ cores. The figures are for the clicks.
 A worker that computes answers nobody else until it is done. FPM gives a click to a free child, and the kernel shares
 the cores between the children. On OpenSwoole a request or connection can land on the busy worker. A click in php-via
 can wait twice: for the worker that accepts the action, and for the one that holds the tab's stream. More workers make
-that rarer and do not remove it, so long CPU work belongs in a separate process. Waiting for a database or an HTTP API
+that rarer and do not remove it, so long CPU work belongs in a separate process. With
+`OpenSwoole\Coroutine\System::exec()` running the work in a child process, php-via on two workers had a median of 0.2 ms,
+a p99 of 4 ms and no click over 100 ms (two rounds). Waiting for a database or an HTTP API
 is another case, which this scenario does not measure. The medians on two workers varied a lot between rounds (Symfony
 3 to 78 ms), the share over 100 ms by up to 14 points.
