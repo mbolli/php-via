@@ -125,14 +125,14 @@ class ScopeRegistry {
         }
 
         // Wildcard pattern - match all scopes
-        $matchedContexts = [];
+        $matched = [];
         foreach ($this->registry as $registeredScope => $contexts) {
             if (Scope::matches($registeredScope, $scopePattern)) {
-                $matchedContexts = array_merge($matchedContexts, array_values($contexts));
+                $matched[] = array_values($contexts);
             }
         }
 
-        return $matchedContexts;
+        return array_merge(...$matched);
     }
 
     /**

@@ -224,7 +224,7 @@ describe('tab state and input()', function (): void {
         });
         $tab = $app->open('/search', ['q' => 'tcp']);
 
-        expect(additionsElements($tab->patches()))->toBe(['<p id="r">tcp page 1</p>']);
+        expect($tab->html())->toContain('<p id="r">tcp page 1</p>');
 
         $tab->action('next')->disconnect(expire: true)->connect();
 

@@ -22,7 +22,8 @@ test('the harness and a real server send the same patches for the connect and ea
 
     expect($out)->not->toContain('fixture_error')
         ->and($harness)->toContain(
-            'connect elements outer - <main id="parity"><p>Count: 0</p><ul id="log"></ul></main>',
+            'connect signals {"count":0,"title":""}',
+            'increment elements outer - <main id="parity"><p>Count: 1</p><ul id="log"></ul></main>',
             'add elements append #log <li>tea</li>',
             'add elements append body <script data-effect="el.remove()">console.log("added")</script>',
             'add signals {"title":""}',

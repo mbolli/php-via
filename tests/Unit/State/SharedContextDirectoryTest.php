@@ -80,6 +80,38 @@ describe('SharedContextDirectory', function (): void {
         ;
     });
 
+    test('a page that never had a stream leaves no record once half the table is taken', function (): void {
+        $app = createVia();
+        $directory = new SharedContextDirectory(maxRows: 64);
+        $app->getApp()->setContextDirectory($directory);
+        $load = static function (string $id) use ($app): Context {
+            $context = new Context($id, '/x', $app);
+            $app->getApp()->registerContext($context, asHome: true);
+
+            return $context;
+        };
+
+        $load('early');
+        $app->getApp()->destroyContext('early');
+        expect($directory->get('early'))->not->toBeNull('with room, a tab that connects late is still rebuilt');
+
+        for ($i = 0; $i < 32; ++$i) {
+            $directory->put("other{$i}", ['route' => '/x', 'params' => [], 'sessionId' => null, 'expiresAt' => time() + 60]);
+        }
+        $load('crawler');
+        $load('tab')->getPatchManager()->recreatePatchChannel();
+        $load('moved');
+        $directory->claimHome('moved', [7, 7], true, null, static fn (): bool => true);
+        foreach (['crawler', 'tab', 'moved'] as $id) {
+            $app->getApp()->destroyContext($id);
+        }
+
+        expect($directory->get('crawler'))->toBeNull()
+            ->and($directory->get('tab'))->not->toBeNull()
+            ->and($directory->get('moved'))->not->toBeNull('its tab streams from another worker')
+        ;
+    });
+
     test('with revival off, a page load writes a row with its home only, and destroying the context drops it', function (): void {
         $app = createVia((new Config())->withContextTimeouts(revivalWindowMs: 0));
         $directory = new SharedContextDirectory(maxRows: 16);

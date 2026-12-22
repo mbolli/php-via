@@ -48,11 +48,12 @@ $app->page('/count', function (Context $c) use ($app): void {
 });
 
 /**
- * Open an SSE stream on a raw socket, hold it, and read the PID of the worker serving it.
+ * Open an SSE stream on a raw socket, hold it, and read the PID of the worker serving it. A stream that sends no
+ * HTML is served by the worker that rendered the page, $pagePid.
  *
  * @return array{0: mixed, 1: int} the socket and the serving worker's PID, 0 when unknown
  */
-function openSse(int $port, string $contextId, string $cookie): array {
+function openSse(int $port, string $contextId, string $cookie, int $pagePid): array {
     $sock = stream_socket_client("tcp://127.0.0.1:{$port}", $errno, $err, 5);
     if ($sock === false) {
         return [null, 0];
@@ -65,7 +66,7 @@ function openSse(int $port, string $contextId, string $cookie): array {
     stream_set_timeout($sock, 3);
     $seen = '';
     $deadline = microtime(true) + 3;
-    while (microtime(true) < $deadline && !preg_match('/:PID:(\d+):END/', $seen)) {
+    while (microtime(true) < $deadline && !str_contains($seen, '_disconnected')) {
         $line = fgets($sock);
         if ($line === false) {
             break;
@@ -73,7 +74,7 @@ function openSse(int $port, string $contextId, string $cookie): array {
         $seen .= $line;
     }
 
-    return [$sock, preg_match('/:PID:(\d+):END/', $seen, $m) ? (int) $m[1] : 0];
+    return [$sock, preg_match('/:PID:(\d+):END/', $seen, $m) ? (int) $m[1] : $pagePid];
 }
 
 /** @return array<int, int> count by answering PID, one probe per concurrent request */
@@ -116,8 +117,8 @@ $app->setInterval(static function () use ($app, $port, $connections, $probes): v
             }
             $client->close();
 
-            if (preg_match('/CTX:(.+?):PID/', $body, $m)) {
-                [$sock, $pid] = openSse($port, $m[1], $cookie);
+            if (preg_match('/CTX:(.+?):PID:(\d+)/', $body, $m)) {
+                [$sock, $pid] = openSse($port, $m[1], $cookie, (int) $m[2]);
                 $sockets[] = $sock;
                 $byPid[$pid] = ($byPid[$pid] ?? 0) + 1;
             }
