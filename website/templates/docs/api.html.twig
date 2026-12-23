@@ -227,6 +227,7 @@ $app->setInterval(function () use ($app): void {
     {% endverbatim %}{% endcode %}
 
     <h4 id="via-offload"><code>offload(callable $task, array $args = [], float $timeout = 30.0): mixed</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>The same as <a href="#context-offload"><code>$c-&gt;offload()</code></a>, for routes and server timers.</p>
 
     <h4 id="via-hook-flags"><code>static defaultHookFlags(): int</code> and <code>static noFileIoHookFlags(): int</code></h4>
@@ -1005,6 +1006,7 @@ $c->action(function (Context $c) use ($progress): void {
     {% endverbatim %}{% endcode %}
 
     <h4 id="context-offload"><code>offload(callable $task, array $args = [], float $timeout = 30.0): mixed</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>
         Runs a function in a task worker and waits for what it returns, while this worker serves its other tabs. For
         work that keeps the CPU busy: see <a href="/docs/deployment#cpu-work">CPU work in a task worker</a>. Needs
@@ -1194,6 +1196,7 @@ $app = new Via($config);
     </p>
 
     <h4 id="config-with-task-workers"><code>withTaskWorkers(int $n): Config</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>
         The number of processes that run <a href="#context-offload"><code>offload()</code></a> jobs, 0 by default. Each
         runs one job at a time and further jobs wait. An idle one costs the memory of a PHP process.
@@ -1258,6 +1261,7 @@ $app = new Via($config);
     </p>
 
     <h4 id="config-with-blocked-worker-warning"><code>withBlockedWorkerWarning(int $ms): Config</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>
         Logs a warning when a worker is blocked for <code>$ms</code> or longer, 100 by default; 0 turns it off. It
         names the action, page, timer or task that ran, once a minute each.
@@ -1349,6 +1353,16 @@ $config->withStaticCacheControl(function (string $filePath, string $mimeType): ?
         Serves Starbase's build of Datastar 1.0.5 with Rocket at <code>/datastar.js</code> instead of the plain
         Datastar 1.0.5 bundle, so Rocket web components work on the page: 23&nbsp;KB with Brotli against
         13&nbsp;KB. See <a href="/docs/web-components">Web components</a>.
+    </p>
+
+    <h4 id="config-with-starbase"><code>withStarbase(string $dir, bool $load = true): Config</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
+    <p>
+        Uses the Starbase components that <code>vendor/bin/via-starbase</code> installed in <code>$dir</code>, which has
+        to be inside the <code>withStaticDir()</code> directory. Turns on <code>withDatastarRocket()</code>, adds the
+        components and their hashes to the import map and loads them on every page. With <code>load: false</code> a page
+        imports the ones it uses by tag. See
+        <a href="/docs/web-components#starbase">Installing Starbase components</a>.
     </p>
 
     <h4 id="config-get-datastar-url"><code>getDatastarUrl(): string</code></h4>
@@ -1571,7 +1585,7 @@ $config->withBroadcastThrottle('import:*', 250);
     <p>
         Twig templates from <code>$templateDir</code>, compiled into <code>$cacheDir</code> or in memory. Templates
         are autoescaped as HTML and strict about undefined variables, and get the functions
-        <code>bind()</code>, <code>dump()</code>, <code>via_html_attrs()</code>, <code>via_head()</code> and
+        <code>bind()</code>, <a href="/docs/web-components#sb-function"><code>sb()</code></a>, <code>dump()</code>, <code>via_html_attrs()</code>, <code>via_head()</code> and
         <code>via_foot()</code> and the <code>basePath</code> global. <code>via_html_attrs()</code> writes
         <code>data-nonce</code> for the page's <code>&lt;html&gt;</code> under a CSP nonce. <code>environment()</code> is the <code>Twig\Environment</code>, which
         <code>$app-&gt;getTwig()</code> returns too. The constructor throws a <code>LogicException</code> when

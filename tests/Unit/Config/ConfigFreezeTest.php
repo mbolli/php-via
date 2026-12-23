@@ -27,6 +27,7 @@ function configSetterCalls(): array {
         }),
         'withStaticDir' => fn (Config $c) => $c->withStaticDir(__DIR__),
         'withStaticCacheControl' => fn (Config $c) => $c->withStaticCacheControl('no-store'),
+        'withStarbase' => fn (Config $c) => $c->withStarbase(dirname(__DIR__, 3) . '/website/public/vendor/starbase'),
         'withDatastarRocket' => fn (Config $c) => $c->withDatastarRocket(),
         'withImportMap' => fn (Config $c) => $c->withImportMap(['x' => '/x.js']),
         'withShellTemplate' => fn (Config $c) => $c->withShellTemplate(__FILE__),

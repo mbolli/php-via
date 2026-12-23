@@ -12,7 +12,6 @@ use PhpVia\Website\Pairing\PairingDemo;
 use PhpVia\Website\Pairing\PairingStore;
 use PhpVia\Website\Pairing\RequestOrigin;
 use PhpVia\Website\PresenceDemo;
-use PhpVia\Website\StarbaseComponents;
 use PhpVia\Website\StaticPage;
 use PhpVia\Website\Support\TwigCache;
 use PhpVia\Website\SyntaxHighlightExtension;
@@ -72,9 +71,8 @@ $config = (new Config())
     ->withBroadcastThrottle('example:chat:*', 200)
 ;
 
-// The Datastar + Rocket build, and the Starbase components the site copies into public/vendor/starbase
-StarbaseComponents::register($config->withDatastarRocket());
-$config->withStaticCacheControl(StarbaseComponents::cacheControl(...));
+// The Starbase components bin/via-starbase installed; each page imports the ones it uses
+$config->withStarbase(__DIR__ . '/public/vendor/starbase', load: false);
 
 if (!$isDev) {
     // Production hardening: Secure cookie flag (HTTPS) + explicit trusted origins.

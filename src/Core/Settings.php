@@ -10,6 +10,8 @@ use Mbolli\PhpVia\Broker\SwooleBroker;
 use Mbolli\PhpVia\Rendering\Bootstrap;
 use Mbolli\PhpVia\Rendering\TemplateEngine;
 use Mbolli\PhpVia\Scope;
+use Mbolli\PhpVia\Starbase\Element;
+use Mbolli\PhpVia\Starbase\Lock;
 
 /**
  * What the framework reads from the Config, taken once when new Via() freezes it (Config::freeze()).
@@ -26,6 +28,7 @@ final readonly class Settings {
      * @param null|\Closure(\Throwable): void               $brokerErrorHandler
      * @param null|string                                   $importMapJson            the import map as JSON, null when php-via writes none
      * @param null|\Closure(string, string): ?string|string $staticCacheControlPolicy
+     * @param array<string, string>                         $starbaseModules          URL => integrity
      */
     public function __construct(
         public string $host,
@@ -89,7 +92,25 @@ final readonly class Settings {
         private ?bool $devBarWrites,
         private ?MessageBroker $configuredBroker,
         private \Closure|string|null $staticCacheControlPolicy,
+        private ?string $starbaseDir = null,
+        private ?Lock $starbaseLock = null,
+        private array $starbaseModules = [],
     ) {}
+
+    /**
+     * What the sb() Twig function knows about the components of Config::withStarbase().
+     *
+     * @param null|\Closure(string): void $warn null checks nothing
+     */
+    public function starbaseElement(?\Closure $warn): Element {
+        return $this->starbaseLock === null || $this->starbaseDir === null
+            ? new Element()
+            : new Element(
+                $this->starbaseLock->properties($this->starbaseDir),
+                array_map(static fn (string $slug): string => 'sb-' . $slug, array_keys($this->starbaseLock->components)),
+                $warn,
+            );
+    }
 
     /**
      * The minimum interval between two renders of $scope from withBroadcastThrottle(), 0 for none: the longest of the
@@ -111,10 +132,21 @@ final readonly class Settings {
     }
 
     /**
-     * The import map as a <script type="importmap"> tag, '' when php-via writes no map. via_head writes it.
+     * The import map as a <script type="importmap"> tag, '' when php-via writes no map, and after it the
+     * modules of the Starbase components every page loads. via_head writes it.
      */
     public function importMapTag(?string $nonce = null): string {
-        return $this->importMapJson === null ? '' : '<script type="importmap"' . Bootstrap::nonceAttribute($nonce) . '>' . $this->importMapJson . '</script>';
+        if ($this->importMapJson === null) {
+            return '';
+        }
+
+        $nonceAttribute = Bootstrap::nonceAttribute($nonce);
+        $tags = '<script type="importmap"' . $nonceAttribute . '>' . $this->importMapJson . '</script>';
+        foreach ($this->starbaseModules as $url => $integrity) {
+            $tags .= "\n" . '<script type="module" src="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '" integrity="' . $integrity . '"' . $nonceAttribute . '></script>';
+        }
+
+        return $tags;
     }
 
     /**
@@ -125,6 +157,9 @@ final readonly class Settings {
      * @param bool   $versioned the URL carries the file's current content version, such as the Datastar URL
      */
     public function staticCacheControl(string $filePath, string $mimeType, bool $versioned = false): string {
+        $versioned = $versioned || ($this->starbaseDir !== null && str_starts_with($filePath, $this->starbaseDir . '/')
+            && Lock::isSafePath(substr($filePath, \strlen($this->starbaseDir) + 1)));
+
         return self::cacheControl($this->staticCacheControlPolicy, $this->devMode, $filePath, $mimeType, $versioned);
     }
 

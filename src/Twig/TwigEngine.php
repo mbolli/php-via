@@ -7,6 +7,7 @@ namespace Mbolli\PhpVia\Twig;
 use Mbolli\PhpVia\Rendering\Html;
 use Mbolli\PhpVia\Rendering\TemplateEngine;
 use Mbolli\PhpVia\Signal;
+use Mbolli\PhpVia\Starbase\Element;
 use Twig\Environment;
 use Twig\Error\RuntimeError;
 use Twig\Loader\FilesystemLoader;
@@ -18,7 +19,7 @@ use Twig\TwigFunction;
  * Twig templates for php-via, registered with Config::withTemplateEngine(new TwigEngine($dir)).
  *
  * Templates are autoescaped as HTML and strict about undefined variables. They get the functions
- * bind(signal, prop), dump(), via_html_attrs(), via_head() and via_foot(), and the basePath global, which
+ * bind(signal, prop), sb(component, properties, content), dump(), via_html_attrs(), via_head() and via_foot(), and the basePath global, which
  * Via sets to Config::getBasePath() so that renders outside a context, such as a notFound() page, can read
  * it. There via_head() and via_foot() write what needs no page, the import map and the Datastar script,
  * without a nonce, and via_html_attrs() nothing, so such a page can use the site's layout.
@@ -27,6 +28,8 @@ use Twig\TwigFunction;
  */
 final class TwigEngine implements TemplateEngine {
     private Environment $twig;
+
+    private Element $starbase;
 
     /**
      * @param string       $templateDir directory that template names are relative to
@@ -54,6 +57,12 @@ final class TwigEngine implements TemplateEngine {
         $this->twig->addFunction(new TwigFunction(
             'bind',
             static fn (Signal $signal, ?string $prop = null): Markup => new Markup($signal->bind($prop), 'UTF-8'),
+        ));
+        $this->starbase = new Element();
+        $this->twig->addFunction(new TwigFunction(
+            'sb',
+            fn (string $component, array $props = [], mixed $content = null): string => $this->starbase->html($component, $props, $content),
+            ['is_safe' => ['html']],
         ));
         $this->twig->addFunction(new TwigFunction(
             'dump',
@@ -83,6 +92,13 @@ final class TwigEngine implements TemplateEngine {
 
     public function supportsBlocks(): bool {
         return true;
+    }
+
+    /**
+     * @internal called by Via with what Config::withStarbase() installed
+     */
+    public function setStarbase(Element $starbase): void {
+        $this->starbase = $starbase;
     }
 
     /**

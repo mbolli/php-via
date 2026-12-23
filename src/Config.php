@@ -7,6 +7,7 @@ namespace Mbolli\PhpVia;
 use Mbolli\PhpVia\Broker\MessageBroker;
 use Mbolli\PhpVia\Core\Settings;
 use Mbolli\PhpVia\Rendering\TemplateEngine;
+use Mbolli\PhpVia\Starbase\Lock;
 use Mbolli\PhpVia\Support\DatastarBundle;
 use Mbolli\PhpVia\Support\Logger;
 use Mbolli\PhpVia\Twig\TwigEngine;
@@ -30,6 +31,12 @@ final class Config {
 
     /** @var null|\Closure(string, string): ?string|string */
     private \Closure|string|null $staticCacheControl = null;
+
+    private ?string $starbaseDir = null;
+
+    private ?Lock $starbaseLock = null;
+
+    private bool $starbaseLoad = true;
 
     private bool $datastarRocket = false;
 
@@ -413,6 +420,29 @@ final class Config {
     }
 
     /**
+     * Use the Starbase components that vendor/bin/via-starbase installed in a directory.
+     *
+     * Turns on withDatastarRocket(), adds every component to the import map under its tag, with the
+     * hashes of its files, and serves the files with a cache lifetime of a year, since the folder name
+     * changes with each version. The directory has to be inside withStaticDir().
+     *
+     * @param string $dir  the directory with starbase.lock.json
+     * @param bool   $load load every installed component on every page; with false a page loads the ones it
+     *                     uses, as in <script type="module">import 'sb-slider'</script>
+     *
+     * @throws \InvalidArgumentException when no components are installed in $dir
+     */
+    public function withStarbase(string $dir, bool $load = true): self {
+        $this->assertMutable(__FUNCTION__);
+        $this->starbaseLock = Lock::read($dir);
+        $this->starbaseDir = (string) realpath($dir);
+        $this->starbaseLoad = $load;
+        $this->datastarRocket = true;
+
+        return $this;
+    }
+
+    /**
      * URL of the Datastar bundle served at /datastar.js, versioned by its content so a new bundle
      * busts caches, e.g. '/datastar.js?v=727844adfc'. The hash is computed once per bundle.
      */
@@ -500,9 +530,21 @@ final class Config {
      * @return array{imports: array<string, string>, integrity?: array<string, string>}
      */
     public function getImportMap(): array {
-        $map = ['imports' => ['datastar' => $this->getDatastarUrl()] + $this->importMapImports];
-        if ($this->importMapIntegrity !== []) {
-            $map['integrity'] = $this->importMapIntegrity;
+        $imports = $this->importMapImports;
+        $integrity = $this->importMapIntegrity;
+        if ($this->starbaseLock !== null) {
+            $base = $this->starbaseUrl();
+            foreach ($this->starbaseLock->components as $slug => $component) {
+                $imports += ['sb-' . $slug => $base . $component['module']];
+                foreach ($component['files'] as $file => $hash) {
+                    $integrity += [$base . $file => $hash];
+                }
+            }
+        }
+
+        $map = ['imports' => ['datastar' => $this->getDatastarUrl()] + $imports];
+        if ($integrity !== []) {
+            $map['integrity'] = $integrity;
         }
 
         return $map;
@@ -1570,7 +1612,37 @@ final class Config {
             devBarWrites: $this->devBarWrites,
             configuredBroker: $this->broker,
             staticCacheControlPolicy: $this->staticCacheControl,
+            starbaseDir: $this->starbaseDir,
+            starbaseLock: $this->starbaseLock,
+            starbaseModules: $this->starbaseModules(),
         );
+    }
+
+    /**
+     * The URL of the withStarbase() directory, with a trailing slash.
+     */
+    private function starbaseUrl(): string {
+        $static = $this->staticDir === null ? false : realpath($this->staticDir);
+        if ($static === false || !str_starts_with($this->starbaseDir . '/', $static . '/')) {
+            throw new \LogicException("withStarbase() serves its components as static files, so '{$this->starbaseDir}' has to be inside the withStaticDir() directory" . ($static === false ? ', which is not set' : " '{$static}'"));
+        }
+
+        return $this->basePath . ltrim(substr($this->starbaseDir . '/', \strlen($static)), '/');
+    }
+
+    /**
+     * @return array<string, string> URL => integrity of the modules every page loads
+     */
+    private function starbaseModules(): array {
+        $modules = [];
+        if ($this->starbaseLock !== null && $this->starbaseLoad) {
+            $base = $this->starbaseUrl();
+            foreach ($this->starbaseLock->components as $component) {
+                $modules[$base . $component['module']] = $component['files'][$component['module']];
+            }
+        }
+
+        return $modules;
     }
 
     /**

@@ -404,6 +404,9 @@ class Via {
 
         if ($templateEngine instanceof TwigEngine) {
             // For renders outside a context, such as notFound() pages; a context passes its own basePath, via_html_attrs, via_head and via_foot.
+            $templateEngine->setStarbase($this->settings->starbaseElement(
+                $this->settings->devMode ? fn (string $message) => $this->log('warning', 'Starbase: ' . $message) : null,
+            ));
             $templateEngine->environment()->addGlobal('basePath', $this->settings->basePath);
             $templateEngine->environment()->addGlobal('via_html_attrs', new Html(''));
             $templateEngine->environment()->addGlobal('via_head', new Html($this->settings->importMapTag()));

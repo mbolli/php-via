@@ -465,7 +465,7 @@ $c->spawn(function (Context $c): void {
     }
 });
 
-// CPU work: runs in a task worker, so the other tabs of this worker do not wait. Needs $config->withTaskWorkers(2).
+// From 0.16.0. CPU work: runs in a task worker, so the other tabs of this worker do not wait. Needs $config->withTaskWorkers(2).
 // Takes a function or static method and plain data, no closure. Throws RuntimeException on a throw or timeout.
 $c->action(fn (Context $c) => $total->setValue($c->offload(Report::total(...), [2026])), 'report');
 
@@ -911,16 +911,14 @@ after `withDatastarRocket()` and `withBasePath()`. php-via never pins it by itse
 that rewrites `/datastar.js` would break every page, since the pin covers the script tag too.
 `new Via()` warns about a pin for `/datastar.js` at another URL than `getDatastarUrl()`.
 
-**Loading components.** Take the script tag from a Starbase component page's Installation
-section (pinned version with `integrity`) and add it with `$app->appendToHead(...)`. Put the
-snippet's other `integrity` entries into `withImportMap()` and leave out its `datastar`
-entries. To pin a whole catalog snapshot, save `https://starbase.zweiundeins.gmbh/c/@<catalog>/importmap.json`
-with the app, pass its `integrity` to `withImportMap([], ...)` and load
-`/c/@<catalog>/autoloader.js` with its hash from that file (93 hashes, 6 KB per page with
-Brotli). Or copy the component's files into `withStaticDir()`; `.js` and `.mjs` are served as
-JavaScript. A copy can get a name and its hashes with `withImportMap(['sb-qr-code' => '/vendor/starbase/qr-code@<hash>/qr-code.min.js'], [...])`,
-and a page imports it with `<script type="module">import 'sb-qr-code'</script>`. Keep the version
-in the folder name: a cached old file under the same URL fails the new hash.
+**Starbase components (from 0.16.0).** `vendor/bin/via-starbase add slider modal --dir public/starbase` downloads them
+(one file each, versions and hashes in `starbase.lock.json`; also `update`, `remove`, `list`), and
+`$config->withStaticDir(__DIR__ . '/public')->withStarbase(__DIR__ . '/public/starbase')` turns on Rocket,
+fills the import map and loads them on every page. With `withStarbase($dir, load: false)` a page imports
+what it uses: `<script type="module">import 'sb-slider'</script>`. In Twig,
+`{{ sb('slider', {label: 'Thrust', value: thrust}) }}` writes the tag: a signal writes its value and binds
+the property, booleans and arrays are written as the component reads them, content (third argument) is
+escaped. In dev mode it warns about unknown properties.
 
 **Binding.** Use `$signal->bind('value')` / `{{ bind(signal, 'value') }}`
 (`data-bind__prop.value`) on components, and the property form for any other property
