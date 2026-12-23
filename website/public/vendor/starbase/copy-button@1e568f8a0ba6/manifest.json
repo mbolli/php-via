@@ -1,0 +1,82 @@
+{
+  "tag": "sb-copy-button",
+  "props": [
+    {
+      "name": "value",
+      "attribute": "value",
+      "type": "string",
+      "default": "",
+      "required": false,
+      "docs": {
+        "description": "The text copied to the clipboard."
+      }
+    },
+    {
+      "name": "label",
+      "attribute": "label",
+      "type": "string",
+      "default": "Copy to clipboard",
+      "required": false,
+      "docs": {
+        "description": "Accessible label of the button. A new label re-renders the button and closes an open panel."
+      }
+    },
+    {
+      "name": "copiedLabel",
+      "attribute": "copied-label",
+      "type": "string",
+      "default": "Copied!",
+      "required": false,
+      "docs": {
+        "description": "Shown and announced after copying."
+      }
+    },
+    {
+      "name": "failedLabel",
+      "attribute": "failed-label",
+      "type": "string",
+      "default": "Copy failed",
+      "required": false,
+      "docs": {
+        "description": "Shown and announced when copying failed and the page cancelled sb-copy-error (otherwise the panel opens)."
+      }
+    },
+    {
+      "name": "manualLabel",
+      "attribute": "manual-label",
+      "type": "string",
+      "default": "Press {key} to copy",
+      "required": false,
+      "docs": {
+        "description": "The panel's message, and the name of its text field, when the browser can't copy: {key} becomes ⌘C on Apple systems, else Ctrl+C."
+      }
+    },
+    {
+      "name": "resetMs",
+      "attribute": "reset-ms",
+      "type": "number",
+      "default": 1600,
+      "required": false,
+      "docs": {
+        "description": "How long the copied or failed state lasts, in ms (at least 300)."
+      }
+    }
+  ],
+  "slots": [],
+  "events": [
+    {
+      "kind": "custom-event",
+      "name": "sb-copy",
+      "bubbles": true,
+      "composed": true,
+      "description": "After copying. detail: { value, method }: \"clipboard\" (the Clipboard API), \"execCommand\" (a hidden textarea, e.g. on plain http://) or \"manual\" (the user copied the whole text from the panel)."
+    },
+    {
+      "kind": "custom-event",
+      "name": "sb-copy-error",
+      "bubbles": true,
+      "composed": true,
+      "description": "Cancelable. Neither the Clipboard API nor the hidden textarea could copy. detail: { value, error } (the Clipboard API's error name: \"NotAllowedError\" when refused, \"TypeError\" where there is none, e.g. on plain http://). Not cancelled, a panel selects the text for the user to copy; preventDefault() shows the cross and failed-label instead."
+    }
+  ]
+}

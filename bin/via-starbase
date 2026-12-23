@@ -1,0 +1,84 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Mbolli\PhpVia\Starbase\Installer;
+use Mbolli\PhpVia\Starbase\Lock;
+
+foreach ([$GLOBALS['_composer_autoload_path'] ?? '', __DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $autoload) {
+    if ($autoload !== '' && is_file($autoload)) {
+        require $autoload;
+
+        break;
+    }
+}
+
+const USAGE = <<<'TXT'
+    Install Starbase components into your app, for Config::withStarbase().
+
+      via-starbase add <component>...     install components, such as: add slider modal
+      via-starbase update                 bring all installed components to the current version
+      via-starbase remove <component>...  remove components
+      via-starbase list                   list the installed components
+
+      --dir <directory>  where they go, inside your withStaticDir() directory (default: public/starbase)
+      --from <url>       another Starbase server (default: https://starbase.zweiundeins.gmbh)
+
+    TXT;
+
+$options = ['dir' => 'public/starbase', 'from' => null];
+$args = [];
+for ($i = 1; $i < $argc; ++$i) {
+    if (preg_match('/^--(dir|from)(?:=(.+))?$/D', $argv[$i], $m) === 1) {
+        $options[$m[1]] = $m[2] ?? $argv[++$i] ?? '';
+        if ($options[$m[1]] === '') {
+            fwrite(STDERR, "--{$m[1]} needs a value\n");
+
+            exit(2);
+        }
+    } else {
+        $args[] = $argv[$i];
+    }
+}
+$command = array_shift($args);
+$dir = rtrim($options['dir'], '/');
+
+$fetch = static function (string $url): ?string {
+    $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 20, 'user_agent' => 'via-starbase']]));
+
+    return $body === false ? null : $body;
+};
+$say = static function (string $line): void {
+    echo $line, "\n";
+};
+
+try {
+    $needsNames = in_array($command, ['add', 'remove'], true);
+    if (!in_array($command, ['add', 'update', 'remove', 'list'], true) || $needsNames !== ($args !== [])) {
+        fwrite($command === 'help' || $command === '--help' ? STDOUT : STDERR, USAGE);
+
+        exit($command === 'help' || $command === '--help' ? 0 : 2);
+    }
+    if ($command === 'list') {
+        foreach (Lock::read($dir)->components as $slug => $component) {
+            echo "{$slug}@{$component['version']}\n";
+        }
+
+        exit(0);
+    }
+    if ($command !== 'add') {
+        Lock::read($dir); // say so when nothing is installed there
+    }
+
+    $installer = new Installer($dir, $fetch, $say, $options['from']);
+    match ($command) {
+        'add' => $installer->add($args),
+        'update' => $installer->update(),
+        'remove' => $installer->remove($args),
+    };
+} catch (InvalidArgumentException|RuntimeException $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+
+    exit(1);
+}

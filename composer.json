@@ -55,6 +55,9 @@
             "pestphp/pest-plugin": true
         }
     },
+    "bin": [
+        "bin/via-starbase"
+    ],
     "scripts": {
         "dev": "bash scripts/dev.sh",
         "test": "vendor/bin/pest",

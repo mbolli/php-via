@@ -203,7 +203,54 @@ $config->withImportMap([], [$config->getDatastarUrl() => $config->getDatastarInt
         the browser refuses Datastar and nothing on the page reacts.
     </p>
 
-    <h2 id="loading">Loading a Starbase component</h2>
+    <h2 id="starbase">Installing Starbase components</h2>
+    <p>
+        <code>via-starbase</code> downloads components into your app, and <code>withStarbase()</code> puts them on
+        your pages. Install them into a folder of your <code>withStaticDir()</code> directory:
+    </p>
+    {% code 'bash' %}{% verbatim %}
+vendor/bin/via-starbase add slider modal --dir public/starbase
+    {% endverbatim %}{% endcode %}
+    {% code 'php' %}{% verbatim %}
+$config
+    ->withStaticDir(__DIR__ . '/public')
+    ->withStarbase(__DIR__ . '/public/starbase');
+    {% endverbatim %}{% endcode %}
+    <p>
+        <code>withStarbase()</code> turns on the Rocket build, loads the components on every page with their integrity
+        hashes and caches their files for a year. Commit the folder: the app does not contact Starbase.
+    </p>
+    <ul>
+        <li>Each component is one file, in a folder that carries its version. The components it renders are installed with it.</li>
+        <li><code>starbase.lock.json</code> holds the versions and hashes. <code>via-starbase</code> checks every download against the hash in Starbase's catalog.</li>
+        <li><code>via-starbase update</code> brings all components to the current version, <code>remove slider</code> deletes one, and <code>list</code> shows what is installed. <code>--dir</code> is <code>public/starbase</code> by default.</li>
+        <li>With <code>withStarbase($dir, load: false)</code> a page loads only what it imports: <code>&lt;script type="module"&gt;import 'sb-slider'&lt;/script&gt;</code>. This website does that.</li>
+    </ul>
+
+    <h3 id="sb-function">The sb() Twig function</h3>
+    <p>
+        <code>sb(component, properties, content)</code> writes a component's tag, with each value the way the component
+        reads it. A signal writes its value and binds the property to it:
+    </p>
+    {% code 'twig' %}{% verbatim %}
+{{ sb('slider', {
+    label: 'Thrust',
+    value: thrust,
+    showValue: false,
+    'data-on:change': "@post('" ~ setThrust.url ~ "')",
+}) }}
+
+{# <sb-slider label="Thrust" value="40" data-bind__prop.value="..."
+       show-value="false" data-on:change="..."></sb-slider> #}
+    {% endverbatim %}{% endcode %}
+    <ul>
+        <li>Properties take their name or their attribute's name, <code>showValue</code> or <code>show-value</code>. <code>id</code>, <code>class</code>, <code>data-*</code> and <code>aria-*</code> work as on any element.</li>
+        <li><code>true</code> writes the bare attribute, <code>false</code> and <code>null</code> leave it out, and arrays are written as JSON. A property that is on by default, such as <code>showValue</code>, gets <code>"false"</code>.</li>
+        <li>Content is escaped. Pass markup from <code>{% verbatim %}{% set %}{% endverbatim %}</code>, or write the tag by hand when a component has a lot of it.</li>
+        <li>In dev mode, php-via logs a warning for a property the installed version does not have, a value it does not take and a component that is not installed.</li>
+    </ul>
+
+    <h2 id="loading">Loading a component by hand</h2>
     <p>
         Every Starbase component page has an Installation section with four tabs of snippets. Each snippet
         starts with an import map whose <code>imports</code> entry points <code>datastar</code> at
@@ -260,51 +307,6 @@ $app->appendToHead('<script type="module" src="' . $autoloader . '" integrity="'
         93 files in October 2026, which adds 14&nbsp;KB to every page, 6&nbsp;KB with Brotli. For a few
         components, the hashes from each component's <em>Pinned</em> tab are enough: that tab's map lists
         the files of the component and of the components it renders.
-    </p>
-
-    <h3 id="vendoring">Copied into your app</h3>
-    <p>
-        Components import only <code>datastar</code> and files from their own folder, so copying the
-        folder is enough. Download the files the <em>Self-host</em> tab lists into your
-        <code>withStaticDir()</code> directory, keeping each component's folder, and load the module from
-        there:
-    </p>
-    {% code 'php' %}{% verbatim %}
-$config->withStaticDir(__DIR__ . '/public');  // public/js/slider/slider.min.js
-
-$app->appendToHead('<script type="module" src="/js/slider/slider.min.js"></script>');
-    {% endverbatim %}{% endcode %}
-    <p>
-        php-via serves <code>.js</code> and <code>.mjs</code> files as JavaScript. The <em>Self-host</em>
-        tab's import map points at a copy of <code>datastar-rocket.js</code> you would host yourself; leave
-        it out, since php-via serves the build at <code>/datastar.js</code>.
-    </p>
-    <p>
-        With <code>withImportMap()</code>, a copied module can also get a name and its hashes, and a page
-        imports it by name where it uses it. This website loads its copy buttons, its visitor count and
-        the pairing QR code that way:
-    </p>
-    {% code 'php' %}{% verbatim %}
-$config->withDatastarRocket()->withImportMap(
-    ['sb-qr-code' => '/vendor/starbase/qr-code@0d8b2096aa94/qr-code.min.js'],
-    [
-        '/vendor/starbase/qr-code@0d8b2096aa94/qr-code.min.js' => 'sha384-<hash>',
-        '/vendor/starbase/qr-code@0d8b2096aa94/vendor/uqr.min.mjs' => 'sha384-<hash>',
-    ],
-);
-    {% endverbatim %}{% endcode %}
-    {% code 'twig' %}{% verbatim %}
-{# in the template of a page that shows a QR code #}
-<script type="module">import 'sb-qr-code'</script>
-    {% endverbatim %}{% endcode %}
-    <p>
-        Keep the version in the folder name, as Starbase's URLs do. A browser that still has the old file
-        in its cache checks it against the new hash and refuses it, so a copy updated under the same URL
-        breaks the component for returning visitors until their cached copy expires. Versioned folders
-        can then be cached for a year, as this website does with a
-        <a href="/docs/deployment#static-assets"><code>withStaticCacheControl()</code></a> closure that
-        returns <code>'public, max-age=31536000, immutable'</code> for them and <code>null</code> for
-        every other file.
     </p>
 
     <h2 id="binding">Binding signals to component properties</h2>

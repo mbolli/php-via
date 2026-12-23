@@ -1,0 +1,34 @@
+{
+    "from": "https://starbase.zweiundeins.gmbh",
+    "requested": [
+        "copy-button",
+        "odometer",
+        "qr-code"
+    ],
+    "components": {
+        "copy-button": {
+            "version": "1e568f8a0ba6",
+            "module": "copy-button@1e568f8a0ba6/copy-button.bundle.min.js",
+            "files": {
+                "copy-button@1e568f8a0ba6/copy-button.bundle.min.js": "sha384-V9vwvFiiQzHWWGMvHSImPYj0YjyYvmlnF+5EMpRp4J2m27oPdnOGPvYN9OKFXwNf"
+            },
+            "requires": []
+        },
+        "odometer": {
+            "version": "4c9d050f6309",
+            "module": "odometer@4c9d050f6309/odometer.bundle.min.js",
+            "files": {
+                "odometer@4c9d050f6309/odometer.bundle.min.js": "sha384-aI86K+Hebz0jDwNcalVNnSnoApztLaF5vmLLbTRpNrTTtcGC05ULcjzx94hd6PF1"
+            },
+            "requires": []
+        },
+        "qr-code": {
+            "version": "85b5c668e970",
+            "module": "qr-code@85b5c668e970/qr-code.bundle.min.js",
+            "files": {
+                "qr-code@85b5c668e970/qr-code.bundle.min.js": "sha384-qTB05A8ftO+IvBqlaPODGBFZa7OZQTQhv0kAy1ndxzeaVFLX6dRXYJT3ztCmfPXW"
+            },
+            "requires": []
+        }
+    }
+}

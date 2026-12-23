@@ -11,6 +11,9 @@ All notable changes to php-via will be documented in this file.
   [CPU work in a task worker](https://via.zweiundeins.gmbh/docs/deployment#cpu-work).
 - **A blocked worker is logged:** after 100 ms or more without a turn of the event loop, a warning names the action, page,
   timer or task that ran. Change the limit with `Config::withBlockedWorkerWarning()`.
+- **Starbase components install with one command:** `vendor/bin/via-starbase add slider modal` downloads them, and
+  `Config::withStarbase()` puts them on your pages. The `sb('slider', {value: thrust})` Twig function writes their tags.
+  See [Installing Starbase components](https://via.zweiundeins.gmbh/docs/web-components#starbase).
 
 ### Bug Fixes
 
