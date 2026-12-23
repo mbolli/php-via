@@ -19,6 +19,9 @@ final class Element {
         'popover', 'draggable', 'translate', 'autofocus', 'accesskey', 'enterkeyhint', 'inputmode', 'nonce',
     ];
 
+    /** String properties that hold a list, separated by spaces; their manifests say only 'string' */
+    private const array SPACE_SEPARATED = ['sb-tree' => ['value', 'expanded'], 'sb-toc' => ['levels']];
+
     /** @var array<string, true> warnings already given */
     private array $warned = [];
 
@@ -66,6 +69,15 @@ final class Element {
         }
         if ($value instanceof \BackedEnum) {
             $value = $value->value;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            throw new \InvalidArgumentException("<{$tag}> needs '{$name}' as text: format the date first, such as with 'Y-m-d'");
+        }
+        if (\is_array($value) && \in_array($name, self::SPACE_SEPARATED[$tag] ?? [], true)) {
+            $value = implode(' ', array_map(self::text(...), $value));
+        }
+        if ($value === 'false' && ($prop['type'] ?? null) === 'boolean') {
+            $this->warnOnce("<{$tag}> reads the text 'false' for '{$name}' as true: pass the boolean false");
         }
         if ($prop !== null && $prop['values'] !== [] && $value !== null && !\in_array(self::text($value), array_map(self::text(...), $prop['values']), true)) {
             $this->warnOnce("<{$tag}> takes " . implode(', ', array_map(self::text(...), $prop['values'])) . " for '{$name}', got '" . self::text($value) . "'");

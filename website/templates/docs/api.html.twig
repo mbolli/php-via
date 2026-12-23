@@ -227,6 +227,7 @@ $app->setInterval(function () use ($app): void {
     {% endverbatim %}{% endcode %}
 
     <h4 id="via-offload"><code>offload(callable $task, array $args = [], float $timeout = 30.0): mixed</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>The same as <a href="#context-offload"><code>$c-&gt;offload()</code></a>, for routes and server timers.</p>
 
     <h4 id="via-hook-flags"><code>static defaultHookFlags(): int</code> and <code>static noFileIoHookFlags(): int</code></h4>
@@ -1005,6 +1006,7 @@ $c->action(function (Context $c) use ($progress): void {
     {% endverbatim %}{% endcode %}
 
     <h4 id="context-offload"><code>offload(callable $task, array $args = [], float $timeout = 30.0): mixed</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>
         Runs a function in a task worker and waits for what it returns, while this worker serves its other tabs. For
         work that keeps the CPU busy: see <a href="/docs/deployment#cpu-work">CPU work in a task worker</a>. Needs
@@ -1194,6 +1196,7 @@ $app = new Via($config);
     </p>
 
     <h4 id="config-with-task-workers"><code>withTaskWorkers(int $n): Config</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>
         The number of processes that run <a href="#context-offload"><code>offload()</code></a> jobs, 0 by default. Each
         runs one job at a time and further jobs wait. An idle one costs the memory of a PHP process.
@@ -1258,6 +1261,7 @@ $app = new Via($config);
     </p>
 
     <h4 id="config-with-blocked-worker-warning"><code>withBlockedWorkerWarning(int $ms): Config</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>
         Logs a warning when a worker is blocked for <code>$ms</code> or longer, 100 by default; 0 turns it off. It
         names the action, page, timer or task that ran, once a minute each.
@@ -1352,6 +1356,7 @@ $config->withStaticCacheControl(function (string $filePath, string $mimeType): ?
     </p>
 
     <h4 id="config-with-starbase"><code>withStarbase(string $dir, bool $load = true): Config</code></h4>
+    <p class="note">Comes with php-via 0.16.0.</p>
     <p>
         Uses the Starbase components that <code>vendor/bin/via-starbase</code> installed in <code>$dir</code>, which has
         to be inside the <code>withStaticDir()</code> directory. Turns on <code>withDatastarRocket()</code>, adds the

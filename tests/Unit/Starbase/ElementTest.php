@@ -39,6 +39,21 @@ describe('The sb() tag', function (): void {
         'aria and data attributes' => [['aria-hidden' => false, 'data-on:change' => "@post('/x')"], ' aria-hidden="false" data-on:change="@post(&#039;/x&#039;)"'],
     ]);
 
+    test('joins the list properties of sb-tree and sb-toc with spaces', function (): void {
+        expect((new Element())->html('tree', ['expanded' => ['a', 'b'], 'value' => ['a']]))->toBe('<sb-tree expanded="a b" value="a"></sb-tree>')
+            ->and((new Element())->html('toc', ['levels' => [2, 3]]))->toBe('<sb-toc levels="2 3"></sb-toc>')
+            ->and((new Element())->html('select', ['value' => ['a']]))->toBe('<sb-select value="[&quot;a&quot;]"></sb-select>')
+        ;
+    });
+
+    test('refuses a date, and warns about the text false for a boolean', function (): void {
+        expect(fn () => sliderElement()->html('slider', ['label' => new DateTimeImmutable()]))->toThrow(InvalidArgumentException::class, 'format the date first');
+        $warnings = new ArrayObject();
+        sliderElement($warnings)->html('slider', ['disabled' => 'false']);
+
+        expect($warnings->getArrayCopy())->toBe(["<sb-slider> reads the text 'false' for 'disabled' as true: pass the boolean false"]);
+    });
+
     test('escapes content unless it is markup', function (): void {
         expect(sliderElement()->html('sb-slider', [], '<b>'))->toBe('<sb-slider>&lt;b&gt;</sb-slider>')
             ->and(sliderElement()->html('slider', [], new Markup('<b>x</b>', 'UTF-8')))->toBe('<sb-slider><b>x</b></sb-slider>')

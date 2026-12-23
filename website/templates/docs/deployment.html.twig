@@ -327,6 +327,10 @@ opcache.jit_buffer_size=32M
     </p>
 
     <h3 id="cpu-work">CPU work in a task worker</h3>
+    <p class="note">
+        <code>offload()</code> and the warning come with php-via 0.16.0. With 0.15.0, run the work in a child process
+        with <code>OpenSwoole\Coroutine\System::exec()</code>, which also leaves the worker free.
+    </p>
     <p>
         A report, an image or a large export keeps the CPU busy, and no hook makes that suspend. Run it with
         <a href="/docs/api#context-offload"><code>offload()</code></a> in a process of its own: the action waits for

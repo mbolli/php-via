@@ -465,7 +465,7 @@ $c->spawn(function (Context $c): void {
     }
 });
 
-// CPU work: runs in a task worker, so the other tabs of this worker do not wait. Needs $config->withTaskWorkers(2).
+// From 0.16.0. CPU work: runs in a task worker, so the other tabs of this worker do not wait. Needs $config->withTaskWorkers(2).
 // Takes a function or static method and plain data, no closure. Throws RuntimeException on a throw or timeout.
 $c->action(fn (Context $c) => $total->setValue($c->offload(Report::total(...), [2026])), 'report');
 
@@ -911,7 +911,7 @@ after `withDatastarRocket()` and `withBasePath()`. php-via never pins it by itse
 that rewrites `/datastar.js` would break every page, since the pin covers the script tag too.
 `new Via()` warns about a pin for `/datastar.js` at another URL than `getDatastarUrl()`.
 
-**Starbase components.** `vendor/bin/via-starbase add slider modal --dir public/starbase` downloads them
+**Starbase components (from 0.16.0).** `vendor/bin/via-starbase add slider modal --dir public/starbase` downloads them
 (one file each, versions and hashes in `starbase.lock.json`; also `update`, `remove`, `list`), and
 `$config->withStaticDir(__DIR__ . '/public')->withStarbase(__DIR__ . '/public/starbase')` turns on Rocket,
 fills the import map and loads them on every page. With `withStarbase($dir, load: false)` a page imports

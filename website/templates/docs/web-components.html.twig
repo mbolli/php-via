@@ -204,6 +204,9 @@ $config->withImportMap([], [$config->getDatastarUrl() => $config->getDatastarInt
     </p>
 
     <h2 id="starbase">Installing Starbase components</h2>
+    <p class="note">
+        Comes with php-via 0.16.0. With 0.15.0, <a href="#loading">load components by hand</a>.
+    </p>
     <p>
         <code>via-starbase</code> downloads components into your app, and <code>withStarbase()</code> puts them on
         your pages. Install them into a folder of your <code>withStaticDir()</code> directory:
@@ -246,13 +249,14 @@ $config
     <ul>
         <li>Properties take their name or their attribute's name, <code>showValue</code> or <code>show-value</code>. <code>id</code>, <code>class</code>, <code>data-*</code> and <code>aria-*</code> work as on any element.</li>
         <li><code>true</code> writes the bare attribute, <code>false</code> and <code>null</code> leave it out, and arrays are written as JSON. A property that is on by default, such as <code>showValue</code>, gets <code>"false"</code>.</li>
+        <li>Components keep their value when its attribute goes away, so clear a field with <code>''</code>, not <code>null</code>. Format dates yourself, as <code>Y-m-d</code> for <code>sb-date-picker</code>.</li>
         <li>Content is escaped. Pass markup from <code>{% verbatim %}{% set %}{% endverbatim %}</code>, or write the tag by hand when a component has a lot of it.</li>
         <li>In dev mode, php-via logs a warning for a property the installed version does not have, a value it does not take and a component that is not installed.</li>
     </ul>
 
     <h2 id="loading">Loading a component by hand</h2>
     <p>
-        Every Starbase component page has an Installation section with four tabs of snippets. Each snippet
+        Every Starbase component page has an Installation section with tabs of snippets. Each snippet
         starts with an import map whose <code>imports</code> entry points <code>datastar</code> at
         Starbase's own copy of the build. Leave that entry out on a php-via page: php-via's map already
         points <code>datastar</code> at the build php-via serves.
@@ -260,25 +264,25 @@ $config
 
     <h3 id="catalog">From the catalog</h3>
     <p>
-        The <em>This component</em> tab pins one component version: its minified module at an immutable
+        The <em>This component</em> tab pins one component version: its one-file bundle at an immutable
         URL, with an <code>integrity</code> hash, so the browser refuses the file if a single byte changes.
         With the default shell, add that tab's script tag with <code>appendToHead()</code>:
     </p>
     {% code 'php' %}{% verbatim %}
 $app->appendToHead(
-    '<script type="module" src="https://starbase.zweiundeins.gmbh/c/slider@<hash>/slider.min.js" integrity="sha384-<hash>"></script>',
+    '<script type="module" src="https://starbase.zweiundeins.gmbh/c/slider@<hash>/slider.bundle.min.js" integrity="sha384-<hash>"></script>',
 );
     {% endverbatim %}{% endcode %}
     <p>
-        The <code>integrity</code> attribute covers that one file. A component that imports files of its
-        own, such as <code>sb-qr-code</code> with its vendored uqr, lists their hashes under
+        The <code>integrity</code> attribute covers that one file. A component that loads files on first
+        use, such as <code>sb-code-editor</code> with its Prism, lists their hashes under
         <code>integrity</code> in the tab's import map. Add them with <code>withImportMap()</code>, and
         leave out the line for Starbase's copy of Datastar:
     </p>
     {% code 'php' %}{% verbatim %}
 $config->withImportMap([], [
-    'https://starbase.zweiundeins.gmbh/c/qr-code@<hash>/qr-code.min.js' => 'sha384-<hash>',
-    'https://starbase.zweiundeins.gmbh/c/qr-code@<hash>/vendor/uqr.min.mjs' => 'sha384-<hash>',
+    'https://starbase.zweiundeins.gmbh/c/code-editor@<hash>/code-editor.bundle.min.js' => 'sha384-<hash>',
+    'https://starbase.zweiundeins.gmbh/c/code-editor@<hash>/vendor/prism.min.js' => 'sha384-<hash>',
 ]);
     {% endverbatim %}{% endcode %}
     <p>
