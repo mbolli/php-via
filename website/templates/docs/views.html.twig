@@ -309,7 +309,11 @@ $c->patchElements('<div id="toast">Saved</div>', viewTransition: true);
     <p>
         Navigating between pages needs no server support: php-via loads every page in full, so
         <code>@view-transition { navigation: auto; }</code> in the stylesheet animates it in browsers that
-        support transitions between documents.
+        support transitions between documents. This site goes one step further: a script in the page head
+        adds view transition types in <code>pageswap</code> and <code>pagereveal</code>, by where the
+        navigation leads, and the stylesheet animates each type. Scope such rules and their
+        <code>view-transition-name</code>s to <code>:root:active-view-transition-type(…)</code>, so that the
+        transitions Datastar starts after the page load do not pick them up.
     </p>
 
     <h2 id="components">Views in components</h2>
