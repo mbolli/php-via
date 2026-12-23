@@ -301,11 +301,20 @@ composer cs-fix
 
 **Hot PHP reload**: edit a file in `website/src/` or a template, and the workers restart (~1 s) without dropping other connections. See [docs/development](https://via.zweiundeins.gmbh/docs/development) for the full workflow and how to replicate this pattern in your own project.
 
+## Built with php-via
+
+- [nfsen-ng](https://github.com/mbolli/nfsen-ng): NetFlow visualizer on top of the nfdump tools ([documentation](https://mbolli.github.io/nfsen-ng/))
+- [ai-chatbot](https://github.com/mbolli/ai-chatbot): PHP port of Vercel's AI Chatbot with streaming answers ([live demo](https://chat.zweiundeins.gmbh))
+- [php-ron-playground](https://github.com/mbolli/php-ron-playground): JSON to RON and back while you type, one page and one action ([playground](https://play-ron.zweiundeins.gmbh))
+
+If you built something with php-via, [open an issue](https://github.com/mbolli/php-via/issues/new) and we will list it here.
+
 ## Credits
 
 - [Datastar](https://data-star.dev/): SSE + DOM morphing
 - [OpenSwoole](https://openswoole.com/): Async PHP
 - [Twig](https://twig.symfony.com/): Templating, optional
+- [tempest-highlight-datastar](https://github.com/mbolli/tempest-highlight-datastar): Datastar and Twig highlighting of the code on the website
 - [go-via/via](https://github.com/go-via/via): Original Go inspiration
 
 ## License
