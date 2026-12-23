@@ -307,7 +307,7 @@ composer cs-fix
 - [ai-chatbot](https://github.com/mbolli/ai-chatbot): PHP port of Vercel's AI Chatbot with streaming answers ([live demo](https://chat.zweiundeins.gmbh))
 - [php-ron-playground](https://github.com/mbolli/php-ron-playground): JSON to RON and back while you type, one page and one action ([playground](https://play-ron.zweiundeins.gmbh))
 
-If you built something with php-via, [open an issue](https://github.com/mbolli/php-via/issues/new) and we will list it here.
+If you built something with php-via, [open an issue](https://github.com/mbolli/php-via/issues/new) and we can list it here.
 
 ## Credits
 
