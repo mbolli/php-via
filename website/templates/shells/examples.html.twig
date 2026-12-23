@@ -1,5 +1,7 @@
 {% extends 'shells/base.html.twig' %}
 
+{% block first_frame %}docs-sidebar{% endblock %}
+
 {% macro navlink(href, label, currentRoute, basePath) %}
     <li>
         <a href="{{ basePath }}{{ href }}"
@@ -25,7 +27,7 @@
 
 {% block layout %}
 <div class="docs-layout">
-    <aside class="docs-sidebar" role="complementary" aria-label="Examples navigation">
+    <aside class="docs-sidebar" id="docs-sidebar" role="complementary" aria-label="Examples navigation">
         <nav class="sidebar-nav">
             {% import _self as m %}
             <section class="sidebar-section">

@@ -91,14 +91,14 @@
         });
     });
 
-    /* A running transition covers the page and takes its clicks. A press ends it, and the click goes on to what is under it. */
+    /* A running transition covers the page and takes its clicks. A press ends it, and a plain click goes on to what is under it. */
     let running = null, pressed = false;
     addEventListener('pointerdown', () => {
         pressed = running !== null;
         running?.skipTransition();
     }, true);
     addEventListener('click', (e) => {
-        if (!pressed || e.target !== document.documentElement) return;
+        if (!pressed || e.target !== document.documentElement || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         pressed = false;
         const under = document.elementFromPoint(e.clientX, e.clientY);
         if (under && under !== e.target) under.click();

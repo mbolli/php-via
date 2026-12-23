@@ -3023,9 +3023,9 @@ stock-chart {
   }
 
   /* Card to page and back: a window grows from the card (insets --vt-t/r/b/l, set by the script)
-     or closes onto it, with a hard shadow cut out of the page below. --vt-k runs from 1 to 0. */
+     or closes onto it, with a frame and a hard shadow cut out of the page below. --vt-k runs from 1 to 0. */
   :root:active-view-transition-type(via-grow, via-shrink)::view-transition-group(root) {
-    background: var(--shadow-hard);
+    background: var(--border-strong);
     animation: vt-k 320ms step-end both;
   }
   @keyframes vt-k {
@@ -3060,8 +3060,8 @@ stock-chart {
     mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
     mask-repeat: no-repeat;
     mask-composite: exclude;
-    mask-position: 0 0, calc(var(--vt-il) + 6px) calc(var(--vt-it) + 6px);
-    mask-size: auto, calc(100% - var(--vt-il) - var(--vt-ir)) calc(100% - var(--vt-it) - var(--vt-ib));
+    mask-position: 0 0, calc(var(--vt-il) - 2px) calc(var(--vt-it) - 2px);
+    mask-size: auto, calc(100% - var(--vt-il) - var(--vt-ir) + 10px) calc(100% - var(--vt-it) - var(--vt-ib) + 10px);
   }
 }
 
