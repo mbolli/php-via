@@ -158,6 +158,50 @@ $reset = $c->action(fn () => $count->setValue(0), 'reset');
         Registering a second action under the same name in one context replaces the first and logs a warning.
     </p>
 
+    <h2 id="keyboard">Keyboard shortcuts</h2>
+    <p>
+        Datastar binds a single key with <code>data-on:keydown</code> and a test of <code>evt.key</code>. The
+        plugin <a href="https://github.com/mbolli/datastar-attribute-on-keys" target="_blank" rel="noopener">datastar-attribute-on-keys</a>
+        adds a <code>data-on-keys</code> attribute for key combinations, key sequences and shortcuts that
+        work anywhere on the page. It imports <code>datastar</code> by name, so add it to php-via's import
+        map and import it in the head:
+    </p>
+    {% code 'php' %}{% verbatim %}
+$config = (new Config())->withImportMap([
+    'datastar-on-keys' => 'https://cdn.jsdelivr.net/npm/@mbolli/datastar-attribute-on-keys@2/dist/index.js',
+]);
+$app = new Via($config);
+$app->appendToHead('<script type="module">import "datastar-on-keys"</script>');
+
+$app->page('/', function (Context $c): void {
+    $saves = $c->signal(0, 'saves');
+    $c->action(fn () => $saves->setValue($saves->int() + 1), 'save');
+    $c->view('notes.html.twig');
+});
+    {% endverbatim %}{% endcode %}
+    {% code 'html' %}{% verbatim %}
+<main id="notes" data-on-keys:ctrl-s="@post('{{ save.url }}')">
+    <p>Saved <strong data-text="{{ saves.ref }}">{{ saves.int }}</strong> times. Press Ctrl+S.</p>
+</main>
+    {% endverbatim %}{% endcode %}
+    <p>
+        Ctrl+S posts to the <code>save</code> action from anywhere on the page, and the plugin prevents the
+        browser's save dialog. <code>data-on-keys:g_n</code> fires on G followed by N, and
+        <code>data-on-keys:escape.enter</code> on either key. A key that types a character does not fire while
+        a form field has focus. The plugin's
+        <a href="https://github.com/mbolli/datastar-attribute-on-keys#readme" target="_blank" rel="noopener">README</a>
+        lists the key names and modifiers.
+    </p>
+    <p>
+        With an entry in <code>withImportMap()</code>, <code>via_head</code> writes the import map and maps
+        <code>datastar</code> to the URL the page loads it from, so the plugin registers its attribute with
+        the page's one Datastar engine. That holds for the plain bundle and for
+        <code>withDatastarRocket()</code>; see
+        <a href="/docs/web-components#own-modules">Adding modules to the import map</a>. <code>@2</code>
+        follows the 2.x releases. To pin one, write the full version in the URL and pass the file's hash as
+        the second argument.
+    </p>
+
     <h2 id="events">Events, patches and scripts</h2>
     <p>Besides signals and the view, an action can send the page:</p>
     <ul>

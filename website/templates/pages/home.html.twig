@@ -435,6 +435,100 @@ $app->start();
     </div>
 </section>
 
+<section class="px-section" id="built-with">
+    <div class="px-wrap">
+        <header class="px-section-head">
+            <h2>Built with php-via</h2>
+            <p>
+                These three open-source apps run on php-via. Each repository is a complete application
+                to read next to the <a href="/examples">examples</a> on this site.
+            </p>
+        </header>
+        <div class="px-apps">
+            <article class="px-app px-app--lead">
+                <div class="px-app-shot">
+                    <picture>
+                        <source srcset="{{ basePath }}img/built-with/nfsen-ng-phone-light.webp" media="(max-width: 600px) and (prefers-color-scheme: light)" type="image/webp" width="780" height="900">
+                        <source srcset="{{ basePath }}img/built-with/nfsen-ng-phone-dark.webp" media="(max-width: 600px)" type="image/webp" width="780" height="900">
+                        <source srcset="{{ basePath }}img/built-with/nfsen-ng-light.webp" media="(prefers-color-scheme: light)" type="image/webp">
+                        <img src="{{ basePath }}img/built-with/nfsen-ng-dark.webp" width="1600" height="790" loading="lazy" decoding="async"
+                             alt="nfsen-ng Overview page: a traffic graph of two sources over 24 hours, with total traffic, top source, top destination and top protocol below it">
+                    </picture>
+                </div>
+                <div class="px-app-body">
+                    <h3>nfsen-ng</h3>
+                    <p>
+                        A NetFlow visualizer on top of the nfdump tools, and a replacement for the NfSen
+                        web frontend. It graphs traffic per source, ranks top talkers, lists single flows
+                        and draws conversations as a Sankey diagram or a matrix. New data reaches the
+                        browser over SSE.
+                    </p>
+                    <ul class="px-app-meta">
+                        <li>nfdump</li>
+                        <li>Docker image</li>
+                    </ul>
+                    <div class="px-app-links">
+                        <a href="https://github.com/mbolli/nfsen-ng" class="px-btn px-btn--sm" target="_blank" rel="noopener">Source <span class="px-ext" aria-hidden="true"></span></a>
+                        <a href="https://mbolli.github.io/nfsen-ng/" class="px-btn px-btn--sm" target="_blank" rel="noopener">Documentation <span class="px-ext" aria-hidden="true"></span></a>
+                    </div>
+                </div>
+            </article>
+            <article class="px-app">
+                <div class="px-app-shot">
+                    <img src="{{ basePath }}img/built-with/ai-chatbot.webp" width="1200" height="750" loading="lazy" decoding="async"
+                         alt="AI Chatbot: a conversation about a PHP function that formats bytes, with the generated code open as a document beside it">
+                </div>
+                <div class="px-app-body">
+                    <h3>ai-chatbot</h3>
+                    <p>
+                        A PHP port of Vercel's AI Chatbot. Answers from Anthropic and OpenAI models
+                        stream into the page token by token, and the AI can create and edit documents.
+                        Its README compares it with the Next.js original in Lighthouse runs.
+                    </p>
+                    <ul class="px-app-meta">
+                        <li>SQLite</li>
+                    </ul>
+                    <div class="px-app-links">
+                        <a href="https://chat.zweiundeins.gmbh" class="px-btn px-btn--sm" target="_blank" rel="noopener">Live demo <span class="px-ext" aria-hidden="true"></span></a>
+                        <a href="https://github.com/mbolli/ai-chatbot" class="px-btn px-btn--sm" target="_blank" rel="noopener">Source <span class="px-ext" aria-hidden="true"></span></a>
+                    </div>
+                </div>
+            </article>
+            <article class="px-app">
+                <div class="px-app-shot">
+                    <picture>
+                        <source srcset="{{ basePath }}img/built-with/php-ron-playground-light.webp" media="(prefers-color-scheme: light)" type="image/webp">
+                        <img src="{{ basePath }}img/built-with/php-ron-playground-dark.webp" width="1200" height="750" loading="lazy" decoding="async"
+                             alt="php-ron playground: JSON input on the left, the same data as RON on the right, 22% smaller">
+                    </picture>
+                </div>
+                <div class="px-app-body">
+                    <h3>php-ron-playground</h3>
+                    <p>
+                        Converts JSON to RON and back while you type, with the php-ron library on the
+                        server. The app is one page with one action: each keystroke posts the input, and
+                        php-via patches the output pane. The
+                        <a href="https://mbolli.github.io/php-ron/" target="_blank" rel="noopener">php-ron site</a>
+                        embeds it as an iframe.
+                    </p>
+                    <ul class="px-app-meta">
+                        <li>One page, one action</li>
+                    </ul>
+                    <div class="px-app-links">
+                        <a href="https://play-ron.zweiundeins.gmbh" class="px-btn px-btn--sm" target="_blank" rel="noopener">Playground <span class="px-ext" aria-hidden="true"></span></a>
+                        <a href="https://github.com/mbolli/php-ron-playground" class="px-btn px-btn--sm" target="_blank" rel="noopener">Source <span class="px-ext" aria-hidden="true"></span></a>
+                    </div>
+                </div>
+            </article>
+        </div>
+        <p class="px-apps-note">
+            If you built something with php-via,
+            <a href="https://github.com/mbolli/php-via/issues/new" target="_blank" rel="noopener">open an issue</a>
+            and we can list it here.
+        </p>
+    </div>
+</section>
+
 <section class="px-section" id="comparison">
     <div class="px-wrap">
         <header class="px-section-head">
