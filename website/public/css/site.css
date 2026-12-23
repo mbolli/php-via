@@ -2640,13 +2640,15 @@ docs-toc {
   .example-demo :is(.lb-vote, .lb-remove) { min-inline-size: 5.5rem; }
 }
 
-/* The transitions of this page: rows glide, a new row slides in, a removed one fades out */
-:root:has(#leaderboard)::view-transition-group(*) {
+/* The transitions of this page: rows glide, a new row slides in, a removed one fades out.
+   Not while a page transition (type via-nav) runs, which takes the rows as part of the page. */
+:root:has(#leaderboard):not(:active-view-transition-type(via-nav))::view-transition-group(*) {
   animation-duration: 260ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-:root:has(#leaderboard)::view-transition-new(*):only-child { animation: lb-slide-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-:root:has(#leaderboard)::view-transition-old(*):only-child { animation: lb-fade-out 200ms ease-in both; }
+:root:has(#leaderboard):not(:active-view-transition-type(via-nav))::view-transition-new(*):only-child { animation: lb-slide-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+:root:has(#leaderboard):not(:active-view-transition-type(via-nav))::view-transition-old(*):only-child { animation: lb-fade-out 200ms ease-in both; }
+:root:active-view-transition-type(via-nav) #leaderboard [style*="view-transition-name"] { view-transition-name: none !important; }
 @keyframes lb-slide-in {
   from { opacity: 0; transform: translateX(-2rem); }
 }
@@ -2963,8 +2965,124 @@ stock-chart {
 
 .gol-purple  { background: #a855f7; }
 
-/* ─── Cross-document View Transitions ──────────────────── */
-/* @view-transition { navigation: auto } is set near the top of this file */
+/* ─── Page transitions (cross-document) ────────────────── */
+/* @view-transition { navigation: auto } near the top of this file turns them on. The script in
+   shells/_page-transitions.html.twig adds the types: via-nav on every page transition, via-area
+   between site areas, via-same within docs or examples, with via-step (sidebar order), via-grow
+   (index to example) or via-shrink (example to index), and via-fwd or via-back for the direction.
+   Without types the browser's cross-fade stays, and so it does with reduced motion. */
+@property --vt-front { syntax: '<length-percentage>'; inherits: false; initial-value: 0px; }
+@property --vt-k { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* What stays put: the nav bar, and within an area the sidebar. Their markers glide. */
+  :root:active-view-transition-type(via-nav) .site-nav { view-transition-name: vt-nav; }
+  :root:active-view-transition-type(via-nav) .nav-links a[aria-current="page"] { view-transition-name: vt-nav-mark; }
+  :root:active-view-transition-type(via-same) .docs-sidebar { view-transition-name: vt-sidebar; }
+  :root:active-view-transition-type(via-same) .docs-sidebar a.active { view-transition-name: vt-side-mark; }
+  :root:active-view-transition-type(via-nav) :is(h1[data-vt], [data-vt] .ex-catalog-title) {
+    view-transition-name: vt-title;
+    inline-size: fit-content;
+  }
+  :root:active-view-transition-type(via-nav)::view-transition-old(*),
+  :root:active-view-transition-type(via-nav)::view-transition-new(*) { animation-duration: 160ms; }
+  :root:active-view-transition-type(via-nav)::view-transition-group(*) {
+    animation-duration: 240ms;
+    animation-timing-function: steps(6);
+  }
+  :root:active-view-transition-type(via-nav)::view-transition-group(vt-title) {
+    animation-duration: 320ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :root:active-view-transition-type(via-nav)::view-transition-old(vt-title),
+  :root:active-view-transition-type(via-nav)::view-transition-new(vt-title) { animation-duration: 320ms; }
+
+  /* The page itself: the old one stays below and the new one is laid over it */
+  :root:active-view-transition-type(via-nav)::view-transition-image-pair(root) { isolation: auto; }
+  :root:active-view-transition-type(via-nav)::view-transition-old(root),
+  :root:active-view-transition-type(via-nav)::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+  /* Dither wipe: the old page dissolves into a band of the brand colour through 75, 50 and 25%
+     pixel patterns, and the new page follows through the same patterns. The mask layers of the
+     new page nest as H1 ∩ (P25 ∪ (H2 ∩ (P50 ∪ (H3 ∩ (P75 ∪ H4))))); the old page has the
+     complement of that, 9 cells ahead. */
+  :root:active-view-transition-type(via-step)::view-transition { --vt-cell: 8px; --vt-time: 280ms; --vt-steps: 14; --vt-dir: to bottom; --vt-origin: 0 0; }
+  :root:active-view-transition-type(via-step):active-view-transition-type(via-back)::view-transition { --vt-dir: to top; --vt-origin: 0 100%; }
+  :root:active-view-transition-type(via-area)::view-transition { --vt-cell: 12px; --vt-time: 320ms; --vt-steps: 16; --vt-dir: to left; --vt-origin: 100% 0; }
+  :root:active-view-transition-type(via-area):active-view-transition-type(via-back)::view-transition { --vt-dir: to right; --vt-origin: 0 0; }
+  :root:active-view-transition-type(via-step, via-area)::view-transition-group(root) { background: var(--brand); }
+  :root:active-view-transition-type(via-step, via-area)::view-transition-old(root),
+  :root:active-view-transition-type(via-step, via-area)::view-transition-new(root) {
+    --vt-band: calc(var(--vt-cell) * 2);
+    --vt-edge: round(down, var(--vt-front), var(--vt-band));
+    --vt-mask:
+      linear-gradient(var(--vt-dir), #000 var(--vt-edge), #0000 0),
+      conic-gradient(#000 25%, #0000 0),
+      linear-gradient(var(--vt-dir), #000 calc(var(--vt-edge) - var(--vt-band)), #0000 0),
+      repeating-conic-gradient(#000 0 25%, #0000 0 50%),
+      linear-gradient(var(--vt-dir), #000 calc(var(--vt-edge) - var(--vt-band) * 2), #0000 0),
+      conic-gradient(#000 25%, #0000 0 50%, #000 0),
+      linear-gradient(var(--vt-dir), #000 calc(var(--vt-edge) - var(--vt-band) * 3), #0000 0);
+    --vt-sizes: auto, var(--vt-band) var(--vt-band), auto, var(--vt-band) var(--vt-band), auto, var(--vt-band) var(--vt-band), auto;
+    /* first layer: the strip under the sidebar (--vt-side, set by the script) is not wiped */
+    mask-image: linear-gradient(to right, #000 var(--vt-side, 0px), #0000 0), var(--vt-mask);
+    mask-size: auto, var(--vt-sizes);
+    mask-position: 0 0, 0 0, var(--vt-origin), 0 0, var(--vt-origin), 0 0, var(--vt-origin), 0 0;
+    mask-composite: add, intersect, add, intersect, add, intersect, add;
+    animation: vt-wipe var(--vt-time) steps(var(--vt-steps)) both;
+  }
+  :root:active-view-transition-type(via-step, via-area)::view-transition-old(root) {
+    --vt-edge: round(down, calc(var(--vt-front) + var(--vt-cell) * 9), var(--vt-band));
+    mask-image: linear-gradient(#000 0 0), var(--vt-mask);
+    mask-composite: exclude, intersect, add, intersect, add, intersect, add;
+  }
+  @keyframes vt-wipe {
+    from { --vt-front: calc(var(--vt-cell) * -9); }
+    to   { --vt-front: calc(100% + var(--vt-cell) * 6); }
+  }
+
+  /* Card to page and back: a window grows from the card (insets --vt-t/r/b/l, set by the script)
+     or closes onto it, with a hard shadow cut out of the page below. --vt-k runs from 1 to 0. */
+  :root:active-view-transition-type(via-grow, via-shrink)::view-transition-group(root) {
+    background: var(--shadow-hard);
+    animation: vt-k 320ms step-end both;
+  }
+  @keyframes vt-k {
+    0%   { --vt-k: 1; }
+    12%  { --vt-k: 0.7; }
+    24%  { --vt-k: 0.47; }
+    36%  { --vt-k: 0.3; }
+    48%  { --vt-k: 0.18; }
+    60%  { --vt-k: 0.1; }
+    72%  { --vt-k: 0.05; }
+    86%  { --vt-k: 0.02; }
+    100% { --vt-k: 0; }
+  }
+  /* The window's insets: the card's at --vt-f 1, the content area's (below the nav, beside the sidebar) at 0 */
+  :root:active-view-transition-type(via-grow, via-shrink)::view-transition-old(root),
+  :root:active-view-transition-type(via-grow, via-shrink)::view-transition-new(root) {
+    --vt-f: var(--vt-k);
+    --vt-it: calc(var(--nav-height) + (var(--vt-t) - var(--nav-height)) * var(--vt-f));
+    --vt-il: calc(var(--vt-side, 0px) + (var(--vt-l) - var(--vt-side, 0px)) * var(--vt-f));
+    --vt-ir: calc(var(--vt-r) * var(--vt-f));
+    --vt-ib: calc(var(--vt-b) * var(--vt-f));
+  }
+  :root:active-view-transition-type(via-shrink)::view-transition-old(root),
+  :root:active-view-transition-type(via-shrink)::view-transition-new(root) { --vt-f: calc(1 - var(--vt-k)); }
+  :root:active-view-transition-type(via-shrink)::view-transition-old(root) { z-index: 1; }
+  :root:active-view-transition-type(via-grow)::view-transition-new(root),
+  :root:active-view-transition-type(via-shrink)::view-transition-old(root) {
+    clip-path: inset(var(--vt-it) var(--vt-ir) var(--vt-ib) var(--vt-il));
+  }
+  :root:active-view-transition-type(via-grow)::view-transition-old(root),
+  :root:active-view-transition-type(via-shrink)::view-transition-new(root) {
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-repeat: no-repeat;
+    mask-composite: exclude;
+    mask-position: 0 0, calc(var(--vt-il) + 6px) calc(var(--vt-it) + 6px);
+    mask-size: auto, calc(100% - var(--vt-il) - var(--vt-ir)) calc(100% - var(--vt-it) - var(--vt-ib));
+  }
+}
 
 /* ─── Pixel pages: home, support, 404 ──────────────────── */
 /* Flat panels on the page grid, 1px and 2px borders, hard offset shadows, and a few

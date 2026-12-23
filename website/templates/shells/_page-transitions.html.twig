@@ -1,0 +1,107 @@
+<script>
+/* Gives each page-to-page view transition its types, which "Page transitions" in site.src.css animates.
+   Inline in the head, since pagereveal fires before the first frame of the new page. */
+(() => {
+    if (!window.navigation || !('onpagereveal' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const AREAS = ['docs', 'examples', 'support'];
+    const area = (path) => (path === '/' ? 0 : AREAS.indexOf(path.split('/')[1]) + 1 || 9);
+    const isExample = (path) => path.startsWith('/examples/');
+    const sidebar = () => document.querySelector('.docs-sidebar');
+    const sidebarIndex = (path) => {
+        const links = [...document.querySelectorAll('.docs-sidebar .sidebar-nav a')].map((a) => a.pathname);
+        const exact = links.indexOf(path);
+        return exact >= 0 ? exact : links.findLastIndex((link) => path.startsWith(link + '/'));
+    };
+    const card = (path) => [...document.querySelectorAll('a.ex-catalog-card')].find((a) => a.pathname === path);
+    const insets = (el) => {
+        const r = el.getBoundingClientRect();
+        const visible = r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+        return visible ? [r.top, innerWidth - r.right, innerHeight - r.bottom, r.left].map(Math.round) : null;
+    };
+
+    const plan = (from, to) => {
+        if (from.origin !== to.origin || from.pathname === to.pathname) return null;
+        const a = area(from.pathname), b = area(to.pathname);
+        if (a !== b) return ['via-area', b > a ? 'via-fwd' : 'via-back'];
+        if (from.pathname === '/examples' && isExample(to.pathname)) return ['via-same', 'via-grow'];
+        if (to.pathname === '/examples' && isExample(from.pathname)) return ['via-same', 'via-shrink'];
+        const i = sidebarIndex(from.pathname), j = sidebarIndex(to.pathname);
+        return i === j ? null : ['via-same', 'via-step', j > i ? 'via-fwd' : 'via-back'];
+    };
+    const step = (dir) => ['via-same', 'via-step', dir];
+    const mark = (el) => el && el.setAttribute('data-vt', '');
+    const title = () => document.querySelector('.example-page-header h1');
+
+    addEventListener('pageswap', (e) => {
+        const vt = e.viewTransition, to = e.activation?.entry?.url;
+        if (!vt || !to) return;
+        const from = new URL(location.href), dest = new URL(to);
+        const types = plan(from, dest);
+        if (!types) return;
+        sessionStorage.removeItem('vt-card');
+        if (sidebar()) sessionStorage.setItem('vt-sidebar', area(from.pathname) + ':' + sidebar().scrollTop);
+        if (types.includes('via-grow')) {
+            const el = card(dest.pathname), box = el && insets(el);
+            if (box) sessionStorage.setItem('vt-card', JSON.stringify([dest.pathname, ...box]));
+            if (box) mark(el);
+        }
+        if (types.includes('via-shrink')) mark(title());
+        vt.types.add('via-nav');
+        types.forEach((type) => vt.types.add(type));
+    });
+
+    addEventListener('pagereveal', (e) => {
+        document.querySelectorAll('[data-vt]').forEach((el) => el.removeAttribute('data-vt'));
+        const vt = e.viewTransition, back = navigation.activation?.from?.url;
+        running = vt;
+        vt?.finished.finally(() => { running = null; });
+        if (!vt || !back) return;
+        const from = new URL(back), here = new URL(location.href);
+        let types = plan(from, here);
+        if (!types) return;
+
+        const bar = sidebar(), [savedArea, savedTop] = (sessionStorage.getItem('vt-sidebar') || '').split(':');
+        if (bar && Number(savedArea) === area(here.pathname)) {
+            bar.scrollTop = Number(savedTop);
+            const active = bar.querySelector('a.active')?.getBoundingClientRect(), frame = bar.getBoundingClientRect();
+            if (active && active.top < frame.top) bar.scrollTop -= frame.top - active.top + 16;
+            if (active && active.bottom > frame.bottom) bar.scrollTop += active.bottom - frame.bottom + 16;
+        }
+
+        let box = null;
+        if (types.includes('via-grow')) {
+            const [path, ...saved] = JSON.parse(sessionStorage.getItem('vt-card') || '[]');
+            if (path === here.pathname) box = saved;
+            if (box) mark(title()); else types = step('via-fwd');
+        } else if (types.includes('via-shrink')) {
+            const el = card(from.pathname);
+            box = el && insets(el);
+            if (box) mark(el); else types = step('via-back');
+        }
+        const root = document.documentElement, sides = ['--vt-t', '--vt-r', '--vt-b', '--vt-l', '--vt-side'];
+        if (box) sides.forEach((name, n) => n < 4 && root.style.setProperty(name, box[n] + 'px'));
+        if (bar && types.includes('via-same')) root.style.setProperty('--vt-side', bar.getBoundingClientRect().right + 'px');
+        vt.types.add('via-nav');
+        types.forEach((type) => vt.types.add(type));
+        vt.finished.finally(() => {
+            sides.forEach((name) => root.style.removeProperty(name));
+            if (!root.getAttribute('style')) root.removeAttribute('style');
+            document.querySelectorAll('[data-vt]').forEach((el) => el.removeAttribute('data-vt'));
+        });
+    });
+
+    /* A running transition covers the page and takes its clicks. A press ends it, and the click goes on to what is under it. */
+    let running = null, pressed = false;
+    addEventListener('pointerdown', () => {
+        pressed = running !== null;
+        running?.skipTransition();
+    }, true);
+    addEventListener('click', (e) => {
+        if (!pressed || e.target !== document.documentElement) return;
+        pressed = false;
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        if (under && under !== e.target) under.click();
+    }, true);
+})();
+</script>
